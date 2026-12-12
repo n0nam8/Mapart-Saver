@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "maparthelper",
 	"version": "${version}",
-	"name": "Mapart Helper",
+	"name": "Mapart Saver",
 	"description": "Saves maps as PNG images: from your hand, from an item frame you look at, or from a selected area of item frames",
 	"authors": [
 		"Redheris",

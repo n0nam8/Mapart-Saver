@@ -1,5 +1,5 @@
 {
-  "maparthelper.commands_list_1": "Команды Mapart Helper:",
+  "maparthelper.commands_list_1": "Команды Mapart Saver:",
   "maparthelper.commands_list_2": "§7/mart save hand [имя_файла]§f — Сохранить изображение карты в руке",
   "maparthelper.commands_list_3": "§7/mart save frame [имя_файла]§f — Сохранить изображение из рамки, на которую вы смотрите",
   "maparthelper.commands_list_4": "§7/mart save selection [имя_файла]§f — Сохранить изображение из выделенной области рамок",
