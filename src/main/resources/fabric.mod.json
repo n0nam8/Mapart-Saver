@@ -5,11 +5,11 @@
 	"name": "Mapart Helper",
 	"description": "Saves maps as PNG images: from your hand, from an item frame you look at, or from a selected area of item frames",
 	"authors": [
-		"Redheris"
+		"Redheris",
+		"_n0nam3_"
 	],
 	"contact": {
-		"homepage": "https://modrinth.com/mod/mapart-helper",
-		"sources": "https://github.com/Redheris/Mapart-Helper"
+		"sources": "https://github.com/n0nam8/Mapart-Saver"
 	},
 	"license": "GPL-3.0",
 	"icon": "assets/maparthelper/icon.png",
