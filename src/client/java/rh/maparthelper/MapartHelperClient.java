@@ -1,11 +1,9 @@
 package rh.maparthelper;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.rendering.v1.SpecialGuiElementRegistry;
 import rh.maparthelper.command.ClientCommands;
 import rh.maparthelper.command.MapartToFile;
-import rh.maparthelper.event.ModEventsHandler;
-import rh.maparthelper.render.ScaledItemGuiElementRenderer;
+import rh.maparthelper.event.MapartSelectionHandler;
 
 public class MapartHelperClient implements ClientModInitializer {
 
@@ -14,13 +12,6 @@ public class MapartHelperClient implements ClientModInitializer {
         MapartToFile.initializeSavesDir();
 
         ClientCommands.registerCommands();
-        ModEventsHandler.registerAll();
-
-        SpecialGuiElementRegistry.register(ctx -> new ScaledItemGuiElementRenderer(
-                //? if <26.1 {
-                ctx.vertexConsumers()
-                //?} else if 26.1
-                //ctx.bufferSource()
-        ));
+        MapartSelectionHandler.init();
     }
 }

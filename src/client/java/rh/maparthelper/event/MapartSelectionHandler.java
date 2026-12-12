@@ -5,129 +5,129 @@ import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.CommonColors;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.decoration.ItemFrame;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.entity.decoration.ItemFrameEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.particle.DustParticleEffect;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Colors;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 import rh.maparthelper.MapartHelper;
-import rh.maparthelper.state.FramesAreaSelectionState;
+import rh.maparthelper.command.ClientCommandsContext;
 import rh.maparthelper.util.ParticleUtils;
-import rh.maparthelper.util.CompatUtils;
 
 public class MapartSelectionHandler {
 
     public static void init() {
-        FramesAreaSelectionState selectionState = FramesAreaSelectionState.getInstance();
-
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.level == null) return;
-
-            Vec3 selectedPos = selectionState.getSelectedPos();
+            assert client.world != null;
+            Vec3d selectedPos = ClientCommandsContext.getSelectedPos();
             if (selectedPos == null) return;
 
-            Direction direction = selectionState.getSelectedDirection();
-            Vec3 pos1 = selectionState.getSelectedPos1();
-            Vec3 pos2 = selectionState.getSelectedPos2();
+            Direction direction = ClientCommandsContext.getSelectedDirection();
+            Vec3d pos1 = ClientCommandsContext.getSelectedPos1();
+            Vec3d pos2 = ClientCommandsContext.getSelectedPos2();
 
-            int selectionColor = MapartHelper.commonConfig().selectionColor.getRGB();
+            int selectionColor = MapartHelper.SELECTION_COLOR;
 
             if (pos1 != null) {
-                pos1 = pos1.relative(direction, 0.05);
-                ParticleUtils.spawnParticle(client.level, new DustParticleOptions(~((~selectionColor >> 1) & 0x7F7F7F7F), 1.0f), pos1);
+                pos1 = pos1.offset(direction, 0.05);
+                ParticleUtils.spawnParticle(client.world, new DustParticleEffect(~((~selectionColor >> 1) & 0x7F7F7F7F), 1.0f), pos1);
             }
             if (pos2 != null) {
-                pos2 = pos2.relative(direction, 0.05);
-                ParticleUtils.spawnParticle(client.level, new DustParticleOptions((selectionColor >> 1) & 0x7F7F7F7F, 1.0f), pos2);
+                pos2 = pos2.offset(direction, 0.05);
+                ParticleUtils.spawnParticle(client.world, new DustParticleEffect((selectionColor >> 1) & 0x7F7F7F7F, 1.0f), pos2);
             }
             if (pos1 != null && pos2 != null) {
-                ParticleUtils.drawSelectionBox(client.level, pos1, pos2, direction);
+                ParticleUtils.drawSelectionBox(client.world, pos1, pos2, direction, 0.08);
             }
         });
 
-        AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
-            if (selectionState.isNotSelectingFramesArea() || !level.isClientSide())
-                return InteractionResult.PASS;
+
+        AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {
+            if (ClientCommandsContext.isNotSelectingFramesArea() || !player.getEntityWorld().isClient())
+                return ActionResult.PASS;
 
             // Offset from center to the item frame's box
-            Vec3 currentPos = Vec3.atCenterOf(pos).relative(direction, 0.53);
-            selectPosition(selectionState, player, currentPos, direction, false);
-            return InteractionResult.FAIL;
+            Vec3d currentPos = pos.toCenterPos().offset(direction, 0.53);
+            selectPosition(player, currentPos, direction, false);
+            return ActionResult.FAIL;
         });
-        AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
-            if (selectionState.isNotSelectingFramesArea())
-                return InteractionResult.PASS;
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (ClientCommandsContext.isNotSelectingFramesArea())
+                return ActionResult.PASS;
 
-            if (entity instanceof ItemFrame mapFrame) {
-                BlockPos blockPos = mapFrame.blockPosition().relative(mapFrame.getNearestViewDirection().getOpposite());
-                Vec3 currentPos = Vec3.atCenterOf(blockPos).relative(mapFrame.getNearestViewDirection(), 0.53);
-                selectPosition(selectionState, player, currentPos, mapFrame.getNearestViewDirection(), false);
+            if (entity instanceof ItemFrameEntity mapFrame) {
+                BlockPos blockPos = mapFrame.getBlockPos().offset(mapFrame.getFacing().getOpposite());
+                assert MinecraftClient.getInstance().interactionManager != null;
+                Vec3d currentPos = blockPos.toCenterPos().offset(mapFrame.getFacing(), 0.53);
+                selectPosition(player, currentPos, mapFrame.getFacing(), false);
             }
 
-            return InteractionResult.FAIL;
+            return ActionResult.FAIL;
         });
 
-        UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
-            if (selectionState.isNotSelectingFramesArea() || !level.isClientSide())
-                return InteractionResult.PASS;
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (ClientCommandsContext.isNotSelectingFramesArea() || !player.getEntityWorld().isClient())
+                return ActionResult.PASS;
 
-            Vec3 currentPos = Vec3.atCenterOf(hitResult.getBlockPos()).relative(hitResult.getDirection(), 0.53);
-            selectPosition(selectionState, player, currentPos, hitResult.getDirection(), true);
+            Vec3d currentPos = hitResult.getBlockPos().toCenterPos().offset(hitResult.getSide(), 0.53);
+            selectPosition(player, currentPos, hitResult.getSide(), true);
 
-            return InteractionResult.FAIL;
+            return ActionResult.FAIL;
         });
-        UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
-            if (selectionState.isNotSelectingFramesArea())
-                return InteractionResult.PASS;
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (ClientCommandsContext.isNotSelectingFramesArea())
+                return ActionResult.PASS;
 
-            if (entity instanceof ItemFrame itemFrame) {
-                BlockPos blockPos = itemFrame.blockPosition().relative(itemFrame.getNearestViewDirection().getOpposite());
-                Vec3 currentPos = Vec3.atCenterOf(blockPos).relative(itemFrame.getNearestViewDirection(), 0.53);
-                selectPosition(selectionState, player, currentPos, itemFrame.getNearestViewDirection(), true);
+            if (entity instanceof ItemFrameEntity mapFrame) {
+                BlockPos blockPos = mapFrame.getBlockPos().offset(mapFrame.getFacing().getOpposite());
+                assert MinecraftClient.getInstance().interactionManager != null;
+                Vec3d currentPos = blockPos.toCenterPos().offset(mapFrame.getFacing(), 0.53);
+                selectPosition(player, currentPos, mapFrame.getFacing(), true);
             }
 
-            return InteractionResult.FAIL;
+            return ActionResult.FAIL;
         });
     }
 
-    private static void selectPosition(FramesAreaSelectionState selectionState, Player player, Vec3 pos, Direction direction, boolean secondPos) {
-        if ((secondPos || selectionState.getSelectedPos2() == null) && (!secondPos || selectionState.getSelectedPos1() == null)) {
-            selectionState.setSelectedDirection(direction);
+    private static void selectPosition(PlayerEntity player, Vec3d pos, Direction direction, boolean secondPos) {
+        if ((secondPos || ClientCommandsContext.getSelectedPos2() == null) && (!secondPos || ClientCommandsContext.getSelectedPos1() == null)) {
+            ClientCommandsContext.setSelectedDirection(direction);
             if (secondPos)
-                selectionState.setSelectedPos2(pos);
+                ClientCommandsContext.setSelectedPos2(pos);
             else
-                selectionState.setSelectedPos1(pos);
+                ClientCommandsContext.setSelectedPos1(pos);
             return;
         }
 
-        if (!direction.equals(selectionState.getSelectedDirection())) {
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_not_flat").withColor(CommonColors.SOFT_RED), true);
+        if (!direction.equals(ClientCommandsContext.getSelectedDirection())) {
+            player.sendMessage(Text.translatable("maparthelper.selection_not_flat").withColor(Colors.LIGHT_RED), true);
             return;
         }
 
-        Vec3 selectedPos = secondPos ? selectionState.getSelectedPos1() : selectionState.getSelectedPos2();
+        Vec3d selectedPos = secondPos ? ClientCommandsContext.getSelectedPos1() : ClientCommandsContext.getSelectedPos2();
 
-        boolean isFlat = switch (selectionState.getSelectedDirection().getAxis()) {
+        boolean isFlat = switch (ClientCommandsContext.getSelectedDirection().getAxis()) {
             case Direction.Axis.X -> pos.x == selectedPos.x;
             case Direction.Axis.Y -> pos.y == selectedPos.y;
             case Direction.Axis.Z -> pos.z == selectedPos.z;
         };
 
         if (!isFlat) {
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_not_flat").withColor(CommonColors.SOFT_RED), true);
+            player.sendMessage(Text.translatable("maparthelper.selection_not_flat").withColor(Colors.LIGHT_RED), true);
             return;
         }
 
-        int flag = secondPos ? selectionState.setSelectedPos2(pos) : selectionState.setSelectedPos1(pos);
+        int flag = secondPos ? ClientCommandsContext.setSelectedPos2(pos) : ClientCommandsContext.setSelectedPos1(pos);
 
         if (flag == -1)
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.too_many_maps").withStyle(ChatFormatting.RED), true);
+            player.sendMessage(Text.translatable("maparthelper.too_many_maps").formatted(Formatting.RED), true);
         else
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_succeeded").withColor(CommonColors.GREEN), true);
+            player.sendMessage(Text.translatable("maparthelper.selecting_succeeded").withColor(Colors.GREEN), true);
     }
 }

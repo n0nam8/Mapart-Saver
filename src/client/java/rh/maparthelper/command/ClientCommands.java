@@ -6,12 +6,12 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
-import rh.maparthelper.palette.PaletteDataManager;
-import rh.maparthelper.state.FramesAreaSelectionState;
-import rh.maparthelper.util.CompatUtils;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.item.FilledMapItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.map.MapState;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.argument;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal;
@@ -24,117 +24,115 @@ public class ClientCommands {
             dispatcher.register(literal("mart")
                 .executes(ctx -> {
                     var player = ctx.getSource().getPlayer();
-                    CompatUtils.sendMessage(player, Component.empty(), false);
-                    CompatUtils.sendMessage(player,
-                            Component.translatable("maparthelper.commands_list_1")
-                                    .withStyle(ChatFormatting.BOLD, ChatFormatting.DARK_AQUA),
-                            false
-                    );
-                    for (int i = 2; i < 8; i++) {
-                        CompatUtils.sendMessage(player, Component.translatable("maparthelper.commands_list_" + i), false);
+                    player.sendMessage(Text.empty(), false);
+                    player.sendMessage(Text.translatable("maparthelper.commands_list_1").formatted(Formatting.BOLD, Formatting.DARK_AQUA), false);
+                    for (int i = 2; i < 5; i++) {
+                        player.sendMessage(Text.translatable("maparthelper.commands_list_" + i), false);
                     }
-                    CompatUtils.sendMessage(player, Component.empty(), false);
+                    player.sendMessage(Text.empty(), false);
                     return 1;
                 })
                 .then(literal("save")
                     .then(literal("hand")
-                        .executes(ClientCommands::saveMapartFromHand)
-                            .then(argument("mapart-name", StringArgumentType.string())
-                                    .executes(ClientCommands::saveMapartFromHand)))
+                        .executes(ClientCommands::saveMapFromHand)
+                            .then(argument("filename", StringArgumentType.string())
+                                    .executes(ClientCommands::saveMapFromHand)))
                     .then(literal("frame")
-                        .executes(ClientCommands::saveMapartFromFrame)
-                            .then(argument("mapart-name", StringArgumentType.string())
-                                    .executes(ClientCommands::saveMapartFromFrame)))
-                        .then(literal("selection")
-                                .executes(ClientCommands::saveMapartFromFramesArea)
-                                .then(argument("mapart-name", StringArgumentType.string())
-                                        .executes(ClientCommands::saveMapartFromFramesArea)
-                                )
-                        )
-                )
-                .then(literal("beams")
-                        .executes(ctx -> {
-                            ClientCommandsContext.showMapartStartPos = !ClientCommandsContext.showMapartStartPos;
-                            Component status;
-                            if (ClientCommandsContext.showMapartStartPos)
-                                status = Component.translatable("maparthelper.beams_on").withStyle(ChatFormatting.GREEN);
-                            else
-                                status = Component.translatable("maparthelper.beams_off").withStyle(ChatFormatting.RED);
-                            CompatUtils.sendMessage(ctx.getSource().getPlayer(),
-                                    Component.translatable("maparthelper.beams_change_status", status)
-                                            .withStyle(ChatFormatting.DARK_AQUA),
-                                    true);
-                            return 1;
-                        })
-                )
-                .then(literal("palette")
-                        .then(literal("regenerate")
-                            .executes(ctx -> {
-                                // Regenerates blocks palette to correspond to the configs and game's blocks list
-                                PaletteDataManager.getInstance().updatePaletteGameVersion(true);
-                                CompatUtils.sendMessage(ctx.getSource().getPlayer(), Component.translatable(
-                                        "maparthelper.blocks_palette_generated").withStyle(ChatFormatting.GREEN),
-                                        true
-                                );
-                                return 1;
-                            }))
-                        .then(literal("update")
-                            .executes(ctx -> {
-                                PaletteDataManager.getInstance().updatePaletteAndPresets();
-                                CompatUtils.sendMessage(ctx.getSource().getPlayer(), Component.translatable(
-                                                "maparthelper.presets_config_updated").withStyle(ChatFormatting.GREEN),
-                                        true
-                                );
-                                return 1;
-                            })
-                        )
+                        .executes(ClientCommands::saveMapFromFrame)
+                            .then(argument("filename", StringArgumentType.string())
+                                    .executes(ClientCommands::saveMapFromFrame)))
+                    .then(literal("selection")
+                        .executes(ClientCommands::selectFrameArea)
+                            .then(argument("filename", StringArgumentType.string())
+                                    .executes(ClientCommands::saveMapFromFramesArea)
+                            )
+                    )
                 )
             ));
     }
 
     // Save image from the held FilledMapItem
-    private static int saveMapartFromHand(CommandContext<FabricClientCommandSource> ctx) {
-        Player player = (Player) ctx.getSource().getEntity();
+    private static int saveMapFromHand(CommandContext<FabricClientCommandSource> ctx) {
+        assert ctx.getSource().getEntity() instanceof ClientPlayerEntity;
+
+        ClientPlayerEntity player = (ClientPlayerEntity) ctx.getSource().getEntity();
+        ItemStack itemStack = player.getMainHandStack();
+
+        if (!(itemStack.getItem() instanceof FilledMapItem))
+            itemStack = player.getOffHandStack();
+        if (!(itemStack.getItem() instanceof FilledMapItem)) {
+            player.sendMessage(Text.translatable(
+                            "maparthelper.is_holding_filled_map").formatted(Formatting.RED),
+                    true);
+            return 0;
+        }
+
+        MapState mapState = FilledMapItem.getMapState(itemStack, player.getEntityWorld());
+        assert mapState != null;
+        byte[] mapColors = mapState.colors.clone();
 
         try {
-            String mapartName = StringArgumentType.getString(ctx, "mapart-name");
-            MapartToFile.saveMapImageFromHand(player, mapartName);
+            String filename = StringArgumentType.getString(ctx, "filename");
+            MapartToFile.saveImageFromMapColors(player, mapColors, filename);
         } catch (IllegalArgumentException e) {
-            MapartToFile.saveMapImageFromHand(player, null);
+            MapartToFile.saveImageFromMapColors(player, mapColors);
         }
 
         return 1;
     }
 
     // Save image from the item frames the player is looking at
-    private static int saveMapartFromFrame(CommandContext<FabricClientCommandSource> ctx) {
-        Player player = (Player) ctx.getSource().getEntity();
+    private static int saveMapFromFrame(CommandContext<FabricClientCommandSource> ctx) {
+        assert ctx.getSource().getEntity() instanceof ClientPlayerEntity;
+
+        ClientPlayerEntity player = (ClientPlayerEntity) ctx.getSource().getEntity();
+        byte[] mapColors = MapartToFile.getMapColorsFromItemFrame();
+
+        if (mapColors == null) {
+            player.sendMessage(Text.translatable(
+                            "maparthelper.is_looking_at_frame_with_map").formatted(Formatting.RED),
+                    true);
+            return 0;
+        }
 
         try {
-            String mapartName = StringArgumentType.getString(ctx, "mapart-name");
-            MapartToFile.saveMapImageFromItemFrame(player, mapartName);
+            String filename = StringArgumentType.getString(ctx, "filename");
+            MapartToFile.saveImageFromMapColors(player, mapColors, filename);
         } catch (IllegalArgumentException e) {
-            MapartToFile.saveMapImageFromItemFrame(player, null);
+            MapartToFile.saveImageFromMapColors(player, mapColors);
         }
 
         return 1;
     }
 
-    private static int saveMapartFromFramesArea(CommandContext<FabricClientCommandSource> ctx) {
-        Player player = (Player) ctx.getSource().getEntity();
-        FramesAreaSelectionState selectionState = FramesAreaSelectionState.getInstance();
-
-        try {
-            String mapartName = StringArgumentType.getString(ctx, "mapart-name");
-            if (selectionState.getSelectedPos1() == null || selectionState.getSelectedPos2() == null) {
-                ctx.getSource().sendFeedback(Component.translatable("map_frames_selection.selection_required").withStyle(ChatFormatting.RED));
-                return 0;
-            }
-            MapartToFile.saveImageFromItemFramesArea(player, mapartName);
-        } catch (IllegalArgumentException e) {
-            selectionState.selectFramesArea(player);
+    private static int saveMapFromFramesArea(CommandContext<FabricClientCommandSource> ctx) {
+        if (ClientCommandsContext.selectedPos2 == null || ClientCommandsContext.selectedPos1 == null) {
+            ctx.getSource().sendFeedback(Text.translatable("maparthelper.selection_required").formatted(Formatting.RED));
+            return 0;
         }
 
+        String filename = StringArgumentType.getString(ctx, "filename");
+        ClientPlayerEntity player = (ClientPlayerEntity)ctx.getSource().getEntity();
+
+        MapartToFile.saveImageFromItemFramesArea(player, player.getEntityWorld(), filename);
+
+        return 1;
+    }
+
+    // Save image from the selected area of item frames
+    private static int selectFrameArea(CommandContext<FabricClientCommandSource> ctx) {
+        assert ctx.getSource().getEntity() instanceof ClientPlayerEntity;
+        ClientPlayerEntity player = (ClientPlayerEntity) ctx.getSource().getEntity();
+
+        if (ClientCommandsContext.selectedPos1 != null || ClientCommandsContext.isSelectingFramesArea) {
+            ClientCommandsContext.resetSelection();
+            player.sendMessage(Text.translatable("maparthelper.selecting_stopped").formatted(Formatting.DARK_AQUA), true);
+            return 0;
+        }
+        ClientCommandsContext.isSelectingFramesArea = true;
+
+        player.sendMessage(Text.translatable("maparthelper.pos_selecting").formatted(Formatting.DARK_AQUA), false);
+        player.sendMessage(Text.translatable("maparthelper.stop_selecting").formatted(Formatting.GRAY, Formatting.ITALIC), false);
         return 1;
     }
 }
