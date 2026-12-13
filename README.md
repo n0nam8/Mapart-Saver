@@ -1,4 +1,4 @@
-# <img src="src/main/resources/assets/maparthelper/icon.png" width="96" alt="icon"> Mapart Helper — map saver only
+# <img src="src/main/resources/assets/maparthelper/icon.png" width="96" alt="icon"> Mapart Saver
 
 A stripped-down fork of [Mapart Helper](https://github.com/Redheris/Mapart-Helper) by Redheris
 (GPL-3.0). Everything except **saving maps as PNG files** has been removed: the mapart editor,
@@ -34,7 +34,7 @@ Every spot in the area must contain an item frame with a filled map.
 - The selection highlight colour is no longer configurable: it is fixed to `0x9900ff`
   (`MapartHelper.SELECTION_COLOR`)
 - Removed the Cloth Config / Mod Menu dependencies and the publishing setup
-- Output jar is named `mapart-saver+mc1.21.11-<version>.jar`
+- Output jar is named `mapart-saver-1.21.11-<version>.jar`
 
 The mod ID is still `maparthelper`, so it cannot be installed together with the original mod.
 
