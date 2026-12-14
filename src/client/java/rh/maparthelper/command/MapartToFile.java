@@ -27,7 +27,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
 
 public class MapartToFile {
@@ -44,9 +43,10 @@ public class MapartToFile {
         }
     }
 
-    public static void saveImageFromItemFramesArea(PlayerEntity player, World world, String filename) {
+    public static void saveImageFromItemFramesArea(PlayerEntity player, World world, String filename, EmptyFill fill) {
         Vec3d pos1 = ClientCommandsContext.selectedPos1;
         Vec3d pos2 = ClientCommandsContext.selectedPos2;
+        Direction direction = ClientCommandsContext.selectedDirection;
 
         int width = ClientCommandsContext.selectionWidth;
         int height = ClientCommandsContext.selectionHeight;
@@ -56,68 +56,63 @@ public class MapartToFile {
 
         List<ItemFrameEntity> itemFrames = world.getEntitiesByType(EntityType.ITEM_FRAME, area, ItemFrameEntity::containsMap);
         itemFrames.addAll(world.getEntitiesByType(EntityType.GLOW_ITEM_FRAME, area, ItemFrameEntity::containsMap));
+        // Frames that hang on the other sides of the blocks do not belong to the selected wall
+        itemFrames.removeIf(frame -> frame.getFacing() != direction);
 
-        if (itemFrames.isEmpty()) {
+        // Every frame goes to the cell that matches its position in the wall,
+        // so the gaps do not shift the other maps
+        FramesGrid.Bounds bounds = FramesGrid.Bounds.ofCorners(pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z);
+        ItemFrameEntity[] cells = new ItemFrameEntity[size];
+        int found = 0;
+        for (ItemFrameEntity frame : itemFrames) {
+            BlockPos p = frame.getBlockPos();
+            int col = FramesGrid.column(direction, p.getX(), p.getY(), p.getZ(), bounds);
+            int row = FramesGrid.row(direction, p.getX(), p.getY(), p.getZ(), bounds);
+            if (col < 0 || col >= width || row < 0 || row >= height)
+                continue;
+            if (cells[row * width + col] == null) {
+                cells[row * width + col] = frame;
+                found++;
+            }
+        }
+
+        if (found == 0) {
             player.sendMessage(Text.translatable("maparthelper.selection_has_no_maps").formatted(Formatting.RED), true);
             return;
         }
-        if (itemFrames.size() != size) {
+        int empty = size - found;
+        if (empty > 0 && fill == EmptyFill.NONE) {
             player.sendMessage(Text.translatable("maparthelper.selection_has_empty_places").formatted(Formatting.RED), true);
             return;
         }
 
-        itemFrames = itemFrames.stream().sorted((if1, if2) -> {
-            BlockPos p1 = if1.getBlockPos();
-            BlockPos p2 = if2.getBlockPos();
-
-            if (ClientCommandsContext.selectedDirection.getAxis() != Direction.Axis.Y) {
-                int heightCompare = Integer.compare(p2.getY(), p1.getY());
-                if (heightCompare != 0) return heightCompare;
-            }
-
-            return switch (ClientCommandsContext.selectedDirection) {
-                case EAST -> Integer.compare(p2.getZ(), p1.getZ());
-                case WEST -> Integer.compare(p1.getZ(), p2.getZ());
-                case NORTH -> Integer.compare(p2.getX(), p1.getX());
-                case SOUTH -> Integer.compare(p1.getX(), p2.getX());
-                case UP, DOWN -> {
-                    int zCompare;
-                    if (ClientCommandsContext.selectedDirection == Direction.DOWN)
-                        zCompare = Integer.compare(p2.getZ(), p1.getZ());
-                    else
-                        zCompare = Integer.compare(p1.getZ(), p2.getZ());
-                    if (zCompare != 0) yield zCompare;
-
-                    yield Integer.compare(p1.getX(), p2.getX());
-                }
-            };
-        }).toList();
-
         int mapartWidth = width * 128;
         int mapartHeight = height * 128;
         try (NativeImage mapart = new NativeImage(mapartWidth, mapartHeight, false)) {
-            for (int ind = 0; ind < itemFrames.size(); ind++) {
-                byte[] mapColors = getMapColorsFromItemFrame(itemFrames.get(ind));
-                byte[] map = (mapColors != null) ? mapColors : new byte[16384];
-                if (mapColors == null)
-                    Arrays.fill(map, (byte) 0);
+            for (int cell = 0; cell < size; cell++) {
+                ItemFrameEntity frame = cells[cell];
+                byte[] map = (frame != null) ? getMapColorsFromItemFrame(frame) : null;
 
-                int mapX = ind % width;
-                int mapY = ind / width;
+                int mapX = cell % width;
+                int mapY = cell / width;
 
-                for (int j = 0; j < map.length; j++) {
+                for (int j = 0; j < 128 * 128; j++) {
                     int localX = j % 128;
                     int localY = j / 128;
 
                     int resultX = mapX * 128 + localX;
                     int resultY = mapY * 128 + localY;
 
-                    mapart.setColorArgb(resultX, resultY, MapColor.getRenderColor(map[j]));
+                    int color = (map != null) ? MapColor.getRenderColor(map[j]) : fill.argb();
+                    mapart.setColorArgb(resultX, resultY, color);
                 }
             }
 
             ClientCommandsContext.resetSelection();
             saveMapartFile(player, filename, mapart);
+
+            if (empty > 0)
+                player.sendMessage(Text.translatable("maparthelper.selection_filled", empty, size).formatted(Formatting.GRAY), false);
 
         } catch (InvalidPathException e) {
             player.sendMessage(Text.translatable("maparthelper.saving_path_error").formatted(Formatting.RED), false);
@@ -171,6 +166,18 @@ public class MapartToFile {
         MapState mapState = FilledMapItem.getMapState(itemFrame.getHeldItemStack(), itemFrame.getEntityWorld());
         assert mapState != null;
         return rotateMap(mapState.colors.clone(), itemFrame.getRotation());
+    }
+
+    // The item frame with a filled map the player is looking at
+    public static ItemFrameEntity getLookedAtMapFrame() {
+        HitResult target = MinecraftClient.getInstance().crosshairTarget;
+
+        if (target instanceof EntityHitResult entity
+                && entity.getEntity() instanceof ItemFrameEntity itemFrame
+                && itemFrame.containsMap())
+            return itemFrame;
+
+        return null;
     }
 
     public static byte[] getMapColorsFromItemFrame() {
