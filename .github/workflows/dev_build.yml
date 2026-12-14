@@ -44,12 +44,10 @@ jobs:
 
           # remove the previous dev build: the release first, then its tag (otherwise the new release would reuse the old tag)
           gh release delete dev --yes || true
-          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/dev" || true
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/snapshot" || true
 
-          printf 'Automatic build of the latest commit on main (%s).\nIt is replaced by every push, so it may be unstable.\n\n%s\n' \
-            "$short" "$COMMIT_MESSAGE" > notes.md
           gh release create snapshot $jars \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "Dev build ($short)" \
-            --notes-file notes.md
+            --title "Dev Build" \
+            --notes "Automatic build of (%s). May be unstable."
