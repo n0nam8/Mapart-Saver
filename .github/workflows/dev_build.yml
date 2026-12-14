@@ -18,17 +18,18 @@ concurrency:
 
 jobs:
   dev-build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - name: checkout repository
         uses: actions/checkout@v4
-      - name: validate gradle wrapper
-        uses: gradle/actions/wrapper-validation@v4
       - name: setup jdk
         uses: actions/setup-java@v4
         with:
           java-version: '21'
-          distribution: 'microsoft'
+          distribution: 'temurin'
+      # caches the Gradle dependencies (written only on main) and validates the wrapper jar
+      - name: setup gradle
+        uses: gradle/actions/setup-gradle@v4
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build
@@ -47,7 +48,7 @@ jobs:
 
           printf 'Automatic build of the latest commit on main (%s).\nIt is replaced by every push, so it may be unstable.\n\n%s\n' \
             "$short" "$COMMIT_MESSAGE" > notes.md
-          gh release create dev $jars \
+          gh release create snapshot $jars \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "Dev build ($short)" \
