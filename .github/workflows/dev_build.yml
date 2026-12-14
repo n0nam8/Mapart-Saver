@@ -1,0 +1,54 @@
+# Builds the mod on every push to main and publishes the jar as the "Dev build" pre-release.
+# The pre-release and its tag (dev) are deleted and created again each time,
+# so it always contains the build of the latest commit.
+# Pushes to other branches and pull requests are built by build.yml.
+
+name: dev-build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dev-build
+  cancel-in-progress: false
+
+jobs:
+  dev-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v4
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+      - name: setup jdk
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'microsoft'
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build
+        run: ./gradlew build
+      - name: publish the dev pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          short="${GITHUB_SHA::7}"
+          jars=$(ls build/libs/*.jar | grep -v -- '-sources\.jar$')
+
+          # remove the previous dev build: the release first, then its tag (otherwise the new release would reuse the old tag)
+          gh release delete dev --yes || true
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/dev" || true
+
+          printf 'Automatic build of the latest commit on main (%s).\nIt is replaced by every push, so it may be unstable.\n\n%s\n' \
+            "$short" "$COMMIT_MESSAGE" > notes.md
+          gh release create dev $jars \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Dev build ($short)" \
+            --notes-file notes.md

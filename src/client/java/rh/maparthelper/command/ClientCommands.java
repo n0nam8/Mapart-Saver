@@ -26,28 +26,36 @@ public class ClientCommands {
                     var player = ctx.getSource().getPlayer();
                     player.sendMessage(Text.empty(), false);
                     player.sendMessage(Text.translatable("maparthelper.commands_list_1").formatted(Formatting.BOLD, Formatting.DARK_AQUA), false);
-                    for (int i = 2; i < 5; i++) {
+                    for (int i = 2; i < 9; i++) {
                         player.sendMessage(Text.translatable("maparthelper.commands_list_" + i), false);
                     }
                     player.sendMessage(Text.empty(), false);
                     return 1;
                 })
-                .then(literal("save")
-                    .then(literal("hand")
-                        .executes(ClientCommands::saveMapFromHand)
-                            .then(argument("filename", StringArgumentType.string())
-                                    .executes(ClientCommands::saveMapFromHand)))
-                    .then(literal("frame")
-                        .executes(ClientCommands::saveMapFromFrame)
-                            .then(argument("filename", StringArgumentType.string())
-                                    .executes(ClientCommands::saveMapFromFrame)))
-                    .then(literal("selection")
-                        .executes(ClientCommands::selectFrameArea)
-                            .then(argument("filename", StringArgumentType.string())
-                                    .executes(ClientCommands::saveMapFromFramesArea)
-                            )
-                    )
-                )
+                .then(literal("hand")
+                    .executes(ClientCommands::saveMapFromHand)
+                    .then(argument("filename", StringArgumentType.string())
+                        .executes(ClientCommands::saveMapFromHand)))
+                .then(literal("frame")
+                    .executes(ClientCommands::saveMapFromFrame)
+                    .then(argument("filename", StringArgumentType.string())
+                        .executes(ClientCommands::saveMapFromFrame)))
+                .then(literal("selection")
+                    .executes(ClientCommands::selectFrameArea)
+                    .then(argument("filename", StringArgumentType.string())
+                        .executes(ctx -> saveMapFromFramesArea(ctx, EmptyFill.NONE))
+                        .then(literal("transp")
+                            .executes(ctx -> saveMapFromFramesArea(ctx, EmptyFill.TRANSPARENT)))
+                        .then(literal("black")
+                            .executes(ctx -> saveMapFromFramesArea(ctx, EmptyFill.BLACK)))))
+                .then(literal("wall")
+                    .executes(ClientCommands::selectWall)
+                    .then(argument("filename", StringArgumentType.string())
+                        .executes(ctx -> saveWall(ctx, EmptyFill.NONE))
+                        .then(literal("transp")
+                            .executes(ctx -> saveWall(ctx, EmptyFill.TRANSPARENT)))
+                        .then(literal("black")
+                            .executes(ctx -> saveWall(ctx, EmptyFill.BLACK)))))
             ));
     }
 
@@ -105,7 +113,7 @@ public class ClientCommands {
         return 1;
     }
 
-    private static int saveMapFromFramesArea(CommandContext<FabricClientCommandSource> ctx) {
+    private static int saveMapFromFramesArea(CommandContext<FabricClientCommandSource> ctx, EmptyFill fill) {
         if (ClientCommandsContext.selectedPos2 == null || ClientCommandsContext.selectedPos1 == null) {
             ctx.getSource().sendFeedback(Text.translatable("maparthelper.selection_required").formatted(Formatting.RED));
             return 0;
@@ -114,8 +122,56 @@ public class ClientCommands {
         String filename = StringArgumentType.getString(ctx, "filename");
         ClientPlayerEntity player = (ClientPlayerEntity)ctx.getSource().getEntity();
 
-        MapartToFile.saveImageFromItemFramesArea(player, player.getEntityWorld(), filename);
+        MapartToFile.saveImageFromItemFramesArea(player, player.getEntityWorld(), filename, fill);
 
+        return 1;
+    }
+
+    // Select the whole wall of maps the player is looking at
+    private static int selectWall(CommandContext<FabricClientCommandSource> ctx) {
+        assert ctx.getSource().getEntity() instanceof ClientPlayerEntity;
+        ClientPlayerEntity player = (ClientPlayerEntity) ctx.getSource().getEntity();
+
+        WallSelector.Result result = WallSelector.selectFromCrosshair(player.getEntityWorld());
+        switch (result.status()) {
+            case NO_MAP_IN_SIGHT -> {
+                player.sendMessage(Text.translatable("maparthelper.wall_look_at_map").formatted(Formatting.RED), true);
+                return 0;
+            }
+            case TOO_MANY -> {
+                player.sendMessage(Text.translatable("maparthelper.too_many_maps").formatted(Formatting.RED), true);
+                return 0;
+            }
+            case OK -> {
+                int width = ClientCommandsContext.selectionWidth;
+                int height = ClientCommandsContext.selectionHeight;
+                player.sendMessage(Text.translatable("maparthelper.wall_selected",
+                        width, height, result.found(), width * height).formatted(Formatting.DARK_AQUA), false);
+                player.sendMessage(Text.translatable("maparthelper.wall_selected_hint").formatted(Formatting.GRAY, Formatting.ITALIC), false);
+            }
+        }
+        return 1;
+    }
+
+    // Save the wall of maps the player is looking at.
+    // If there is no map in sight, the area that is already selected is saved
+    private static int saveWall(CommandContext<FabricClientCommandSource> ctx, EmptyFill fill) {
+        assert ctx.getSource().getEntity() instanceof ClientPlayerEntity;
+        ClientPlayerEntity player = (ClientPlayerEntity) ctx.getSource().getEntity();
+
+        WallSelector.Result result = WallSelector.selectFromCrosshair(player.getEntityWorld());
+        if (result.status() == WallSelector.Status.TOO_MANY) {
+            player.sendMessage(Text.translatable("maparthelper.too_many_maps").formatted(Formatting.RED), true);
+            return 0;
+        }
+        if (result.status() == WallSelector.Status.NO_MAP_IN_SIGHT
+                && (ClientCommandsContext.selectedPos1 == null || ClientCommandsContext.selectedPos2 == null)) {
+            player.sendMessage(Text.translatable("maparthelper.wall_look_at_map").formatted(Formatting.RED), true);
+            return 0;
+        }
+
+        String filename = StringArgumentType.getString(ctx, "filename");
+        MapartToFile.saveImageFromItemFramesArea(player, player.getEntityWorld(), filename, fill);
         return 1;
     }
 
