@@ -33,7 +33,7 @@ jobs:
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build
-        run: ./gradlew build
+        run: ./gradlew build -Pmod_version=snapshot
       - name: publish the dev pre-release
         env:
           GH_TOKEN: ${{ github.token }}
