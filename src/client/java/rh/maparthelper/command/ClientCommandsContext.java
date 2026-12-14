@@ -4,6 +4,9 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
 public class ClientCommandsContext {
+    /** The largest area (in maps) that can be selected and saved */
+    public static final int MAX_MAPS = 1024;
+
     static boolean isSelectingFramesArea = false;
     static Direction selectedDirection;
     static Vec3d selectedPos1;
@@ -76,7 +79,7 @@ public class ClientCommandsContext {
         if (size <= 0) {
             throw new IllegalArgumentException("Invalid area");
         }
-        if (size > 300) {
+        if (size > MAX_MAPS) {
             return -1;
         }
 

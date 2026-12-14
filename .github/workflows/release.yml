@@ -3,6 +3,8 @@
 # The version is taken from the tag. It is passed to Gradle as mod_version, which sets the jar name
 # and the version in fabric.mod.json (the value in gradle.properties is only for local builds).
 # Release notes are not generated: write them on the release page.
+# The snapshot pre-release (see dev_build.yml) is removed after the release is published,
+# because the release contains the same build.
 
 name: release
 on:
@@ -47,3 +49,10 @@ jobs:
           gh release create "$GITHUB_REF_NAME" $jars \
             --title "Mapart Saver $VERSION" \
             --notes ""
+      - name: remove the snapshot pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SNAPSHOT_TAG: snapshot
+        run: |
+          gh release delete "$SNAPSHOT_TAG" --yes || true
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${SNAPSHOT_TAG}" || true

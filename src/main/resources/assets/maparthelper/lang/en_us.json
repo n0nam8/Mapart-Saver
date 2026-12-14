@@ -23,7 +23,7 @@
   "maparthelper.wall_selected": "Wall selected: %s×%s, maps found: %s of %s",
   "maparthelper.wall_selected_hint": "Type /mart wall <filename> or /mart selection <filename> to save. Add transp or black to fill the empty places",
   "maparthelper.selection_filled": "Empty places filled: %s of %s",
-  "maparthelper.too_many_maps": "The area is too large. Maximum size is 300 blocks",
+  "maparthelper.too_many_maps": "The area is too large. Maximum is %s maps",
   "maparthelper.saving_error": "An error occurred during saving the mapart. Check logs for details",
   "maparthelper.saving_path_error": "Provided file saving path is invalid. Make sure the filename is valid"
 }

@@ -28,14 +28,14 @@ Names with spaces have to be quoted: `/mart wall "my wall" black`.
 ### Selecting an area
 1. Run `/mart selection`
 2. Left-click one corner and right-click the opposite corner (a block or an item frame on the wall).
-   The area must be flat and contain at most 300 maps. While selecting, clicks are intercepted,
+   The area must be flat and contain at most 1024 maps. While selecting, clicks are intercepted,
    so you can't break or use anything.
 3. Run `/mart selection <filename>`
 
 ### Selecting a wall
 Look at any map in an item frame and run `/mart wall`. The wall is the maps that hang in the same plane,
 face the same way and are connected to that map through side-adjacent maps (diagonals don't count).
-The area is the smallest rectangle that contains all of them, and the same 300 maps limit applies.
+The area is the smallest rectangle that contains all of them, and the same limit of 1024 maps applies.
 The mod prints how many maps were found, so a wall that is partly out of the render distance
 can be noticed. Then save it with `/mart wall <filename>` or `/mart selection <filename>`.
 

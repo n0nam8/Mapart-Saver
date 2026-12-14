@@ -126,7 +126,7 @@ public class MapartSelectionHandler {
         int flag = secondPos ? ClientCommandsContext.setSelectedPos2(pos) : ClientCommandsContext.setSelectedPos1(pos);
 
         if (flag == -1)
-            player.sendMessage(Text.translatable("maparthelper.too_many_maps").formatted(Formatting.RED), true);
+            player.sendMessage(Text.translatable("maparthelper.too_many_maps", ClientCommandsContext.MAX_MAPS).formatted(Formatting.RED), true);
         else
             player.sendMessage(Text.translatable("maparthelper.selecting_succeeded").withColor(Colors.GREEN), true);
     }

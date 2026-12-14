@@ -139,7 +139,7 @@ public class ClientCommands {
                 return 0;
             }
             case TOO_MANY -> {
-                player.sendMessage(Text.translatable("maparthelper.too_many_maps").formatted(Formatting.RED), true);
+                player.sendMessage(Text.translatable("maparthelper.too_many_maps", ClientCommandsContext.MAX_MAPS).formatted(Formatting.RED), true);
                 return 0;
             }
             case OK -> {
@@ -161,7 +161,7 @@ public class ClientCommands {
 
         WallSelector.Result result = WallSelector.selectFromCrosshair(player.getEntityWorld());
         if (result.status() == WallSelector.Status.TOO_MANY) {
-            player.sendMessage(Text.translatable("maparthelper.too_many_maps").formatted(Formatting.RED), true);
+            player.sendMessage(Text.translatable("maparthelper.too_many_maps", ClientCommandsContext.MAX_MAPS).formatted(Formatting.RED), true);
             return 0;
         }
         if (result.status() == WallSelector.Status.NO_MAP_IN_SIGHT

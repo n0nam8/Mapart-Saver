@@ -23,7 +23,7 @@
   "maparthelper.wall_selected": "Стена выделена: %s×%s, найдено карт: %s из %s",
   "maparthelper.wall_selected_hint": "Напишите /mart wall <имя_файла> или /mart selection <имя_файла> для сохранения. Добавьте transp или black, чтобы заполнить пустые места",
   "maparthelper.selection_filled": "Заполнено пустых мест: %s из %s",
-  "maparthelper.too_many_maps": "Слишком большая область. Максимальный размер - 300 блоков",
+  "maparthelper.too_many_maps": "Слишком большая область. Максимальное количество карт: %s",
   "maparthelper.saving_error": "Произошла ошибка при сохранении мапарта. Для подробностей обратитесь к логам",
   "maparthelper.saving_path_error": "Получен некорректный путь для сохранения файла. Убедитесь в корректности названия файла"
 }

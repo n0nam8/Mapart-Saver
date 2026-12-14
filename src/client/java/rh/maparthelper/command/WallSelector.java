@@ -35,8 +35,8 @@ final class WallSelector {
     }
 
     // How far from the looked at frame (in blocks, along the wall) the other frames are searched for.
-    // Just a bit more than the largest area that can be selected (see ClientCommandsContext)
-    private static final double SEARCH_RADIUS = 320;
+    // A row of the largest possible number of maps needs MAX_MAPS - 1 blocks, so this always covers it
+    private static final double SEARCH_RADIUS = ClientCommandsContext.MAX_MAPS;
 
     static Result selectFromCrosshair(World world) {
         ItemFrameEntity start = MapartToFile.getLookedAtMapFrame();
