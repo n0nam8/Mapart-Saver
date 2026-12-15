@@ -1,4 +1,15 @@
-# <img src="src/main/resources/assets/maparthelper/icon.png" width="96" alt="icon"> Mapart Saver
+<p align="center">
+  <img src="src/main/resources/assets/maparthelper/icon.png" width="120">
+</p>
+
+<h1 align="center">Mapart Saver</h1>
+
+<p align="center">
+  <a href="https://github.com/n0nam8/Mapart-Saver/releases/"><img src="https://img.shields.io/github/release/n0nam8/Mapart-Saver.svg" alt="Release"/></a>
+  <a href="#Baritone"><img src="https://img.shields.io/badge/MC-1.21.11-brightgreen.svg" alt="Minecraft"/></a>
+  <a href="https://github.com/n0nam8/Mapart-Saver/releases/"><img src="https://img.shields.io/github/downloads/n0nam8/Mapart-Saver/total.svg" alt="GitHub All Releases"/></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/n0nam8/Mapart-Saver?logo=gnu"></a>
+</p>
 
 A stripped-down fork of [Mapart Helper](https://github.com/Redheris/Mapart-Helper) by Redheris
 (GPL-3.0). Everything except **saving maps as PNG files** has been removed: the mapart editor,

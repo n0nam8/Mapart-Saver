@@ -47,7 +47,7 @@ jobs:
         run: |
           jars=$(ls build/libs/*.jar | grep -v -- '-sources\.jar$')
           gh release create "$GITHUB_REF_NAME" $jars \
-            --title "Mapart Saver $VERSION" \
+            --title "$VERSION" \
             --notes ""
       - name: remove the snapshot pre-release
         env:
