@@ -15,6 +15,7 @@ import net.minecraft.world.item.MapItem;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import rh.maparthelper.MapartHelper;
+import rh.maparthelper.maps.EmptyFill;
 import rh.maparthelper.maps.ImageFromMapItems;
 import rh.maparthelper.maps.MapartImageData;
 import rh.maparthelper.maps.SelectionIsEmptyException;
@@ -48,6 +49,11 @@ public class MapartToFile {
     }
 
     public static void saveMapart(Player player, String mapartName, MapartImageData imageData) {
+        saveMapart(player, mapartName, imageData, null);
+    }
+
+    // The note (if any) is sent after the message that the mapart is saved
+    public static void saveMapart(Player player, String mapartName, MapartImageData imageData, Component note) {
         mapartDataSaver.execute(() -> {
             String filename = FileUtils.makeUniqueFilename(SAVED_MAPS_DIR, mapartName, "png");
             Path filePath = SAVED_MAPS_DIR.resolve(filename);
@@ -65,6 +71,8 @@ public class MapartToFile {
 
                     CompatUtils.sendMessage(player, Component.translatable("maparthelper.mapart_saved", "saved_maps", mapartFile)
                             .withStyle(ChatFormatting.GREEN), false);
+                    if (note != null)
+                        CompatUtils.sendMessage(player, note, false);
                 } catch (InvalidPathException e) {
                     CompatUtils.sendMessage(player, Component.translatable("maparthelper.saving_path_error").withStyle(ChatFormatting.RED), false);
                     MapartHelper.LOGGER.error("Invalid path for saving the map", e);
@@ -121,12 +129,22 @@ public class MapartToFile {
         );
     }
 
-    public static void saveImageFromItemFramesArea(Player player, String mapartName) {
+    public static void saveImageFromItemFramesArea(Player player, String mapartName, EmptyFill fill) {
         try {
             MapartImageData imageData = ImageFromMapItems.getMapartFromItemFramesArea(
-                    player.level(), Direction.fromYRot(player.getYHeadRot())
+                    player.level(), Direction.fromYRot(player.getYHeadRot()), fill
             );
-            saveMapart(player, mapartName, imageData);
+            if (imageData == MapartImageData.INVALID) {
+                sendInvalidFilledMapMessage(player);
+                return;
+            }
+
+            Component note = null;
+            if (imageData.emptyPlaces() > 0) {
+                note = Component.translatable("map_frames_selection.selection_filled",
+                        imageData.emptyPlaces(), imageData.totalPlaces()).withStyle(ChatFormatting.GRAY);
+            }
+            saveMapart(player, mapartName, imageData, note);
             FramesAreaSelectionState.getInstance().resetSelection();
         } catch (SelectionIsEmptyException e) {
             CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_has_no_maps")
@@ -135,6 +153,17 @@ public class MapartToFile {
             CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_has_empty_places")
                     .withStyle(ChatFormatting.RED), true);
         }
+    }
+
+    // The item frame with a filled map the player is looking at
+    public static ItemFrame getLookedAtMapFrame() {
+        HitResult target = Minecraft.getInstance().hitResult;
+        if (target instanceof EntityHitResult result
+                && result.getEntity() instanceof ItemFrame itemFrame
+                && itemFrame.hasFramedMap())
+            return itemFrame;
+
+        return null;
     }
 
     private static void sendInvalidFilledMapMessage(Player player) {

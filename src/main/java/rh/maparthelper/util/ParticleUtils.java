@@ -33,7 +33,7 @@ public class ParticleUtils {
         if (world == null) return;
 
         float scale = pos1.distanceTo(pos2) > 4 ? 0.6f : 0.4f;
-        DustParticleOptions particle = new DustParticleOptions(MapartHelper.commonConfig().selectionColor.getRGB(), scale);
+        DustParticleOptions particle = new DustParticleOptions(MapartHelper.SELECTION_COLOR, scale);
 
         double xMin = Math.min(pos1.x, pos2.x) - 0.5;
         double xMax = Math.max(pos1.x, pos2.x) + 0.5;

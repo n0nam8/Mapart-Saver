@@ -1,0 +1,69 @@
+# Builds the mod for all the supported versions on every push to main and publishes the jars
+# as the "Dev Build" pre-release (the version of these builds is "snapshot").
+# The pre-release and its tag (snapshot) are deleted and created again each time,
+# so it always contains the build of the latest commit.
+# A commit that has a version tag is already released, so it gets no snapshot (release.yml removes it).
+# Pushes to other branches and pull requests are built by build.yml.
+
+name: dev-build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dev-build
+  cancel-in-progress: false
+
+jobs:
+  dev-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v4
+      - name: setup jdk
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      # caches the Gradle dependencies (written only on main) and validates the wrapper jar
+      - name: setup gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: set the version
+        run: |
+          sed -i -E 's/^mod\.version = ".*"$/mod.version = "snapshot"/' stonecutter.properties.toml
+          grep -qx 'mod.version = "snapshot"' stonecutter.properties.toml
+      - name: build
+        run: ./gradlew buildAndCollect
+      - name: publish the dev pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: snapshot
+        run: |
+          short="${GITHUB_SHA::7}"
+          jars=$(ls build/libs/snapshot/*.jar)
+
+          # remove the previous dev build: the release first, then its tag (otherwise the new release would reuse the old tag)
+          gh release delete "$TAG" --yes || true
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" || true
+
+          # a commit that has a version tag is released and does not need a snapshot. This also covers
+          # pushing the commit and its tag together: release.yml removes the snapshot, and this run must not bring it back
+          released=$(git ls-remote --tags origin \
+            | awk -v sha="$GITHUB_SHA" '$1 == sha && $2 ~ /^refs\/tags\/v?[0-9]/ {print $2}' \
+            | sed -n -e 's|^refs/tags/||' -e 's|\^{}$||' -e 1p)
+          if [ -n "$released" ]; then
+            echo "Commit $short is released as $released, no snapshot is needed"
+            exit 0
+          fi
+
+          gh release create "$TAG" $jars \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Dev Build" \
+            --notes "Automatic build of ${short}. May be unstable."

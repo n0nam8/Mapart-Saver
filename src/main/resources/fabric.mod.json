@@ -3,36 +3,25 @@
 	"id": "${id}",
 	"version": "${version}",
 	"name": "${name}",
-	"description": "Aims to make mapart creation as convenient and enjoyable as possible right in the game: flexibly generate a schematic, save maps as image files, and more",
+	"description": "Saves maps as PNG images: from your hand, from an item frame you look at, or from a selected area or a whole wall of item frames",
 	"authors": [
-		"Redheris"
+		"Redheris",
+		"_n0nam3_"
 	],
 	"contact": {
-		"homepage": "https://modrinth.com/mod/mapart-helper",
-		"sources": "https://github.com/Redheris/Mapart-Helper"
+		"sources": "https://github.com/n0nam8/Mapart-Saver"
 	},
 	"license": "LGPL-3.0",
 	"icon": "assets/maparthelper/icon.png",
-	"environment": "*",
+	"environment": "client",
 	"entrypoints": {
-		"main": [
-			"rh.maparthelper.MapartHelper"
-		],
 		"client": [
 			"rh.maparthelper.MapartHelperClient"
-		],
-		"modmenu": [
-			"rh.maparthelper.compat.ModMenuIntegration"
 		]
 	},
-	"mixins": [
-		"maparthelper.mixins.json"
-	],
-	"accessWidener": "${id}.classtweaker",
 	"depends": {
 		"fabricloader": ">=${fabric_loader}",
 		"minecraft": "${minecraft}",
-		"fabric-api": "*",
-		"yet_another_config_lib_v3": "*"
+		"fabric-api": "*"
 	}
 }

@@ -1,22 +1,14 @@
 @file:Suppress("UnstableApiUsage")
 
-import me.modmuss50.mpp.ReleaseType
-
 plugins {
     id("dev.kikugie.loom-back-compat")
-    id("me.modmuss50.mod-publish-plugin")
     // `maven-publish`
 }
 
 val isObfuscated = !loomx.isUnobfuscated
 
 version = "${property("mod.version")}+mc${sc.current.version}"
-base.archivesName = property("mod.id") as String
-val versionTypeRaw = property("mod.version_type") as String
-
-val modIcon = property("publish.mod_icon_url") as String
-val modName = property("mod.name") as String
-val modVersion = property("mod.version") as String
+base.archivesName = (property("mod.name") as String).lowercase().replace(" ", "-")
 
 val requiredJava = when {
     sc.current.parsed >= "26.0" -> JavaVersion.VERSION_25
@@ -25,23 +17,8 @@ val requiredJava = when {
     sc.current.parsed >= "1.17" -> JavaVersion.VERSION_16
     else -> JavaVersion.VERSION_1_8
 }
-val versionType: ReleaseType = when {
-    versionTypeRaw.lowercase() == "stable" -> ReleaseType.STABLE
-    versionTypeRaw.lowercase() == "beta" -> ReleaseType.BETA
-    else -> ReleaseType.ALPHA
-}
 
 repositories {
-    /**
-     * Restricts dependency search of the given [groups] to the [maven URL][url],
-     * improving the setup speed.
-     */
-    fun strictMaven(url: String, alias: String, vararg groups: String) = exclusiveContent {
-        forRepository { maven(url) { name = alias } }
-        filter { groups.forEach(::includeGroup) }
-    }
-    strictMaven("https://www.cursemaven.com", "CurseForge", "curse.maven")
-    strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
     if (isObfuscated) {
         maven("https://maven.parchmentmc.org") {
             name = "ParchmentMC"
@@ -49,13 +26,6 @@ repositories {
         maven("https://maven.gegy.dev/releases/") {
             name = "Gegy"
         }
-    }
-
-    maven("https://maven.isxander.dev/releases") {
-        name = "Xander Maven"
-    }
-    maven("https://maven.gnomecraft.net/releases") {
-        name = "GniftyGnome"
     }
 }
 
@@ -73,9 +43,6 @@ dependencies {
 
     modImplementation("net.fabricmc:fabric-loader:${property("mod.fabric_loader")}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:${property("fabric_api")}")
-
-    modImplementation("dev.isxander:yet-another-config-lib:${property("yacl")}")
-    modApi("com.terraformersmc:modmenu:${property("modmenu")}")
 }
 
 loom {
@@ -89,8 +56,6 @@ loom {
     }
 
     fabricModJsonPath = rootProject.file("src/main/resources/fabric.mod.json") // Useful for interface injection
-// For mods with access wideners
-    accessWidenerPath = rootProject.file("src/main/resources/aw/${sc.current.version}.classtweaker")
 
     decompilerOptions.named("vineflower") {
         options.put("mark-corresponding-synthetics", "1") // Adds names to lambdas - useful for mixins
@@ -100,7 +65,6 @@ loom {
         preferGradleTask = true
         generateRunConfig = true
         runDirectory = rootProject.file("run") // Shares the run directory between versions
-        jvmArguments.add("-Dmixin.debug.export=true") // Exports transformed classes for debugging
     }
 }
 
@@ -111,18 +75,7 @@ java {
 }
 
 tasks {
-    val mixinJava = "JAVA_${requiredJava.majorVersion}"
     processResources {
-        // Excluding unnecessary AW files from adding to the jar
-        exclude("aw/**")
-        val awFile = loom.accessWidenerPath.asFile.orNull
-        if (awFile != null) {
-            from(awFile.parentFile) {
-                include(awFile.name)
-                rename(awFile.name, "${project.property("mod.id")}.classtweaker")
-            }
-        }
-
         // Add LICENSE file into the jar
         from(rootProject.file("LICENSE")) {
             rename(
@@ -148,10 +101,6 @@ tasks {
         )
 
         filesMatching("fabric.mod.json") { expand(props) }
-        filesMatching("*.mixins.json") { expand("java" to mixinJava) }
-    }
-    named<ProcessResources>("processClientResources") {
-        filesMatching("*.mixins.json") { expand("java" to mixinJava) }
     }
 
     register<Copy>("buildAndCollect") {
@@ -162,78 +111,6 @@ tasks {
         dependsOn("build")
     }
 }
-
-// Publishes builds to Modrinth, Curseforge and GitHub with changelog from the CHANGELOG.md file
-publishMods {
-    file = loomx.modJar.map { it.archiveFile.get() }
-// Adds sources jar
-//    additionalFiles.from(loomx.modSourcesJar.map { it.archiveFile.get() })
-    displayName = "${property("mod.name")} ${property("mod.version")} for ${property("release_title")}"
-    version = property("mod.version") as String
-    changelog = rootProject.file("CHANGELOG.md").readText()
-    val changelogSimple = changelog.get()
-        .replace("<summary>", "### ")
-        .replace(Regex("(?m)^\\s*<details>\\s*"), "\n")
-        .replace(Regex("(?m)^\\s*</details>\\s*"), "")
-        .replace(Regex("<.*?>"), "")
-    type = versionType
-    modLoaders.add("fabric")
-
-    dryRun = property("publish.dry_run") == "true"
-
-    if (dryRun.get() || env.MODRINTH_TOKEN.orElse("") != "") {
-        modrinth {
-            projectId = property("publish.modrinth") as String
-            accessToken = providers.environmentVariable("MODRINTH_TOKEN")
-            accessToken = env.MODRINTH_TOKEN.orElse("")
-            minecraftVersions.addAll(property("mc_targets").toString().split(' '))
-
-            requires("fabric-api", "yacl")
-            optional("modmenu")
-
-            announcementTitle = "Modrinth"
-        }
-    }
-
-    if (dryRun.get() || env.CURSEFORGE_TOKEN.orElse("") != "") {
-        curseforge {
-            changelog = changelogSimple
-            projectId = property("publish.curseforge_id") as String
-            projectSlug = property("publish.curseforge_slug") as String
-            accessToken = env.CURSEFORGE_TOKEN.orElse("")
-            minecraftVersions.addAll(property("mc_targets").toString().split(' '))
-            client = true
-
-            requires("fabric-api", "yacl")
-            optional("modmenu")
-
-            announcementTitle = "CurseForge"
-        }
-    }
-
-    github {
-        accessToken = env.GITHUB_TOKEN.orElse("")
-        parent(rootProject.tasks.named("publishGithub"))
-        announcementTitle = "GitHub"
-    }
-
-    if (sc.current.version == property("publish.announce_for")) {
-        discord {
-            webhookUrl = env.DISCORD_WEBHOOK.orElse("")
-            dryRunWebhookUrl = env.DRY_RUN_DISCORD_WEBHOOK.orElse("")
-            username = "Release publisher"
-            avatarUrl = "https://i.imgur.com/NiTaw1Z.png"
-            content = changelog.map { "# $modName v$modVersion\n$changelogSimple" }
-            style {
-                look = "MODERN"
-                thumbnailUrl = modIcon
-//				link = "BUTTON" // No buttons for non-application webhooks o7
-                color = "#7419CA"
-            }
-        }
-    }
-}
-
 
 /*
 // Publishes builds to a maven repository under `com.example:template:0.1.0+mc`

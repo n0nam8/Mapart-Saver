@@ -44,23 +44,30 @@ public class ImageFromMapItems {
         return mapData;
     }
 
-    public static MapartImageData getMapartFromItemFramesArea(Level level, Direction viewDirection)
+    // Item frames with filled maps in the area
+    public static List<ItemFrame> getFramesWithMaps(Level level, AABB area) {
+        //~ if >=26.2 'EntityType' -> 'EntityTypes' {
+        List<ItemFrame> itemFrames = level.getEntities(EntityType.ITEM_FRAME, area, ItemFrame::hasFramedMap);
+        itemFrames.addAll(level.getEntities(EntityType.GLOW_ITEM_FRAME, area, ItemFrame::hasFramedMap));
+        //~}
+        return itemFrames;
+    }
+
+    public static MapartImageData getMapartFromItemFramesArea(Level level, Direction viewDirection, EmptyFill fill)
             throws SelectionIsEmptyException, SelectionNotFullException {
         FramesAreaSelectionState selectionState = FramesAreaSelectionState.getInstance();
         Vec3 pos1 = selectionState.getSelectedPos1();
         Vec3 pos2 = selectionState.getSelectedPos2();
+        Direction areaDirection = selectionState.getSelectedDirection();
 
-        //~ if >=26.2 'EntityType' -> 'EntityTypes' {
-        AABB area = new AABB(pos1, pos2);
-        List<ItemFrame> itemFrames = level.getEntities(EntityType.ITEM_FRAME, area, ItemFrame::hasFramedMap);
-        itemFrames.addAll(level.getEntities(EntityType.GLOW_ITEM_FRAME, area, ItemFrame::hasFramedMap));
-        //~}
+        List<ItemFrame> itemFrames = getFramesWithMaps(level, new AABB(pos1, pos2));
+        // Frames that hang on the other sides of the blocks do not belong to the selected area
+        itemFrames.removeIf(itemFrame -> itemFrame.getNearestViewDirection() != areaDirection);
 
         if (itemFrames.isEmpty()) {
             throw new SelectionIsEmptyException();
         }
 
-        Direction areaDirection = selectionState.getSelectedDirection();
         Direction down = switch (areaDirection) {
             case DOWN -> viewDirection;
             case UP -> viewDirection.getOpposite();
@@ -74,19 +81,44 @@ public class ImageFromMapItems {
         int height = Math.abs(comparingBlockPosAlignDirection(down).compare(BlockPos.containing(pos1), BlockPos.containing(pos2))) + 1;
         int size = width * height;
 
-        if (itemFrames.size() != size) {
+        // Every frame goes to the cell that matches its position in the area,
+        // so the gaps do not shift the other maps
+        FramesGrid.Bounds bounds = FramesGrid.Bounds.ofCorners(pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z);
+        ItemFrame[] cells = new ItemFrame[size];
+        int found = 0;
+        for (ItemFrame itemFrame : itemFrames) {
+            BlockPos pos = itemFrame.blockPosition();
+            int col = FramesGrid.column(right, pos.getX(), pos.getY(), pos.getZ(), bounds);
+            int row = FramesGrid.row(down, pos.getX(), pos.getY(), pos.getZ(), bounds);
+            if (col < 0 || col >= width || row < 0 || row >= height)
+                continue;
+            if (cells[row * width + col] == null) {
+                cells[row * width + col] = itemFrame;
+                found++;
+            }
+        }
+
+        if (found == 0) {
+            throw new SelectionIsEmptyException();
+        }
+        if (found != size && fill == EmptyFill.NONE) {
             throw new SelectionNotFullException();
         }
 
-        List<MapartImageData> mapsData = itemFrames.stream()
-                .sorted(comparingFramesPos(right, down))
-                .map(itemFrame -> getMapartFromItemFrame(itemFrame, level, viewDirection))
-                .toList();
-
         int imageWidth = width * 128;
         byte[] colors = new byte[imageWidth * height * 128];
-        for (int ind = 0; ind < mapsData.size(); ind++) {
-            MapartImageData mapData = mapsData.get(ind);
+        boolean[] emptyCells = new boolean[size];
+        for (int ind = 0; ind < size; ind++) {
+            ItemFrame itemFrame = cells[ind];
+            if (itemFrame == null) {
+                // The colours of an empty place stay 0, that is a transparent pixel
+                emptyCells[ind] = true;
+                continue;
+            }
+
+            MapartImageData mapData = getMapartFromItemFrame(itemFrame, level, viewDirection);
+            if (mapData == MapartImageData.INVALID) return MapartImageData.INVALID;
+
             int x0 = 128 * (ind % width);
             int y0 = 128 * (ind / width);
 
@@ -96,17 +128,7 @@ public class ImageFromMapItems {
                 colors[resultY * imageWidth + resultX] = mapData.colors[j];
             }
         }
-        return new MapartImageData(imageWidth, height * 128, colors);
-    }
-
-    private static Comparator<ItemFrame> comparingFramesPos(Direction right, Direction down) {
-        return (if1, if2) -> {
-            BlockPos pos1 = if1.blockPosition();
-            BlockPos pos2 = if2.blockPosition();
-            int cmpHeight = comparingBlockPosAlignDirection(down).compare(pos1, pos2);
-            if (cmpHeight != 0) return cmpHeight;
-            return comparingBlockPosAlignDirection(right).compare(pos1, pos2);
-        };
+        return new MapartImageData(imageWidth, height * 128, colors, emptyCells, fill.argb());
     }
 
     private static Comparator<BlockPos> comparingBlockPosAlignDirection(Direction direction) {

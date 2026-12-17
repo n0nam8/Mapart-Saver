@@ -8,6 +8,9 @@ import net.minecraft.world.phys.Vec3;
 import rh.maparthelper.util.CompatUtils;
 
 public class FramesAreaSelectionState {
+    /** The largest area (in maps) that can be selected and saved */
+    public static final int MAX_MAPS = 1024;
+
     private static final FramesAreaSelectionState INSTANCE = new FramesAreaSelectionState();
 
     private boolean isSelectingFramesArea = false;
@@ -103,7 +106,7 @@ public class FramesAreaSelectionState {
         if (size <= 0) {
             throw new IllegalArgumentException("Invalid area");
         }
-        if (size > 1500) {
+        if (size > MAX_MAPS) {
             return -1;
         }
 

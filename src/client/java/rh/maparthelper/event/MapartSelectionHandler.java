@@ -35,7 +35,7 @@ public class MapartSelectionHandler {
             Vec3 pos1 = selectionState.getSelectedPos1();
             Vec3 pos2 = selectionState.getSelectedPos2();
 
-            int selectionColor = MapartHelper.commonConfig().selectionColor.getRGB();
+            int selectionColor = MapartHelper.SELECTION_COLOR;
 
             if (pos1 != null) {
                 pos1 = pos1.relative(direction, 0.05);
@@ -126,7 +126,7 @@ public class MapartSelectionHandler {
         int flag = secondPos ? selectionState.setSelectedPos2(pos) : selectionState.setSelectedPos1(pos);
 
         if (flag == -1)
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.too_many_maps").withStyle(ChatFormatting.RED), true);
+            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.too_many_maps", FramesAreaSelectionState.MAX_MAPS).withStyle(ChatFormatting.RED), true);
         else
             CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_succeeded").withColor(CommonColors.GREEN), true);
     }

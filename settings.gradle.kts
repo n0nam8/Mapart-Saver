@@ -24,4 +24,4 @@ stonecutter {
     }
 }
 
-rootProject.name = "Mapart Helper"
+rootProject.name = "Mapart Saver"

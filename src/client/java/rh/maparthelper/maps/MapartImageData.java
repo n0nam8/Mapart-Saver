@@ -18,15 +18,42 @@ public class MapartImageData {
     public final int imageWidth;
     public final int imageHeight;
     public byte[] colors;
+    // Places of the image (128x128 cells, row by row) where there was no map. null if there are none
+    private final boolean[] emptyCells;
+    private final int emptyArgb;
 
-    public MapartImageData(int imageWidth, int imageHeight, byte[] colors) {
+    public MapartImageData(int imageWidth, int imageHeight, byte[] colors, boolean[] emptyCells, int emptyArgb) {
         this.colors = colors;
         this.imageWidth = imageWidth;
         this.imageHeight = imageHeight;
+        this.emptyCells = emptyCells;
+        this.emptyArgb = emptyArgb;
+    }
+
+    public MapartImageData(int imageWidth, int imageHeight, byte[] colors) {
+        this(imageWidth, imageHeight, colors, null, 0);
     }
 
     public MapartImageData(byte[] colors) {
         this(128, 128, colors);
+    }
+
+    // ARGB colour of the pixel (x, y) of the image
+    public int pixelColor(int x, int y) {
+        boolean isEmptyPlace = emptyCells != null && emptyCells[(y / 128) * (imageWidth / 128) + x / 128];
+        return isEmptyPlace ? emptyArgb : MapColor.getColorFromPackedId(colors[y * imageWidth + x]);
+    }
+
+    public int emptyPlaces() {
+        if (emptyCells == null) return 0;
+        int count = 0;
+        for (boolean empty : emptyCells)
+            if (empty) count++;
+        return count;
+    }
+
+    public int totalPlaces() {
+        return emptyCells == null ? 1 : emptyCells.length;
     }
 
     public void buildNativeImage(Consumer<NativeImage> imageConsumer) {
@@ -34,11 +61,9 @@ public class MapartImageData {
             try {
                 NativeImage image = new NativeImage(imageWidth, imageHeight, false);
                 for (int i = 0; i < colors.length; i++) {
-                    image.setPixel(
-                            i % imageWidth,
-                            i / imageWidth,
-                            MapColor.getColorFromPackedId(colors[i])
-                    );
+                    int x = i % imageWidth;
+                    int y = i / imageWidth;
+                    image.setPixel(x, y, pixelColor(x, y));
                 }
                 imageConsumer.andThen(NativeImage::close).accept(image);
             } catch (Exception e) {
