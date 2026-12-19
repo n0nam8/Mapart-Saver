@@ -1,6 +1,5 @@
 package rh.maparthelper.command;
 
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -17,25 +16,25 @@ import net.minecraft.world.phys.HitResult;
 import rh.maparthelper.MapartHelper;
 import rh.maparthelper.maps.EmptyFill;
 import rh.maparthelper.maps.ImageFromMapItems;
+import rh.maparthelper.maps.InvalidMapsException;
 import rh.maparthelper.maps.MapartImageData;
 import rh.maparthelper.maps.SelectionIsEmptyException;
 import rh.maparthelper.maps.SelectionNotFullException;
 import rh.maparthelper.state.FramesAreaSelectionState;
-import rh.maparthelper.util.CompatUtils;
+import rh.maparthelper.state.InvalidMapsHighlight;
 import rh.maparthelper.util.FileUtils;
+import rh.maparthelper.util.Messages;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.List;
 
 public class MapartToFile {
     private final static Path SAVED_MAPS_DIR = FabricLoader.getInstance().getGameDir().resolve("saved_maps");
-    private static final ExecutorService mapartDataSaver = Executors.newSingleThreadExecutor(
-            new ThreadFactoryBuilder().setNameFormat("Mapart Helper/Mapart Saver").build()
-    );
+    // The name of the file when the player did not give one
+    private static final String DEFAULT_NAME = "New map";
 
     public static void initializeSavesDir() {
         try {
@@ -52,36 +51,39 @@ public class MapartToFile {
         saveMapart(player, mapartName, imageData, null);
     }
 
-    // The note (if any) is sent after the message that the mapart is saved
+    // The note (if any) is added to the message that the mapart is saved
     public static void saveMapart(Player player, String mapartName, MapartImageData imageData, Component note) {
-        mapartDataSaver.execute(() -> {
-            String filename = FileUtils.makeUniqueFilename(SAVED_MAPS_DIR, mapartName, "png");
-            Path filePath = SAVED_MAPS_DIR.resolve(filename);
+        String baseName = FileUtils.sanitizeFilename(mapartName, DEFAULT_NAME);
 
-            imageData.buildNativeImage(image -> {
-                try {
-                    image.writeToFile(filePath);
-                    Component mapartFile = Component.literal(filename)
-                            .withStyle(style -> style
-                                    .withColor(ChatFormatting.GREEN)
-                                    .withClickEvent(new ClickEvent.OpenFile(filePath.toAbsolutePath().toString()))
-                                    .withHoverEvent(new HoverEvent.ShowText(Component.translatable("maparthelper.open_image_file")))
-                                    .withUnderlined(true)
-                            );
+        // A free file name is chosen on the thread that writes the file. It is the only thread that builds
+        // the images one by one, so two saves in a row can't get the same name and overwrite each other
+        imageData.buildNativeImage(image -> {
+            try {
+                String filename = FileUtils.makeUniqueFilename(SAVED_MAPS_DIR, baseName, "png");
+                Path filePath = SAVED_MAPS_DIR.resolve(filename);
 
-                    CompatUtils.sendMessage(player, Component.translatable("maparthelper.mapart_saved", "saved_maps", mapartFile)
-                            .withStyle(ChatFormatting.GREEN), false);
-                    if (note != null)
-                        CompatUtils.sendMessage(player, note, false);
-                } catch (InvalidPathException e) {
-                    CompatUtils.sendMessage(player, Component.translatable("maparthelper.saving_path_error").withStyle(ChatFormatting.RED), false);
-                    MapartHelper.LOGGER.error("Invalid path for saving the map", e);
-                } catch (Exception e) {
-                    CompatUtils.sendMessage(player, Component.translatable("maparthelper.saving_error").withStyle(ChatFormatting.RED), false);
-                    MapartHelper.LOGGER.error("An error occurred during saving the map", e);
-                }
-            });
-        });
+                image.writeToFile(filePath);
+                Component mapartFile = Component.literal(filename)
+                        .withStyle(style -> style
+                                .withColor(ChatFormatting.GREEN)
+                                .withClickEvent(new ClickEvent.OpenFile(filePath.toAbsolutePath().toString()))
+                                .withHoverEvent(new HoverEvent.ShowText(Component.translatable("maparthelper.open_image_file")))
+                                .withUnderlined(true)
+                        );
+
+                Messages.success(player, Component.translatable("maparthelper.mapart_saved", "saved_maps", mapartFile), note);
+            } catch (InvalidPathException e) {
+                Messages.error(player, Component.translatable("maparthelper.saving_path_error"));
+                MapartHelper.LOGGER.error("Invalid path for saving the map", e);
+            } catch (Exception e) {
+                sendSavingError(player, e);
+            }
+        }, error -> sendSavingError(player, error));
+    }
+
+    private static void sendSavingError(Player player, Throwable error) {
+        Messages.error(player, Component.translatable("maparthelper.saving_error"));
+        MapartHelper.LOGGER.error("An error occurred during saving the map", error);
     }
 
     public static void saveMapImageFromHand(Player player, String mapartName) {
@@ -90,15 +92,14 @@ public class MapartToFile {
         if (!(itemStack.getItem() instanceof MapItem))
             itemStack = player.getOffhandItem();
         if (!(itemStack.getItem() instanceof MapItem)) {
-            CompatUtils.sendMessage(player,
-                    Component.translatable("map_frames_selection.is_holding_filled_map").withStyle(ChatFormatting.RED),
-                    true
-            );
+            Messages.error(player, Component.translatable("map_frames_selection.is_holding_filled_map"));
+            return;
         }
 
         MapartImageData mapData = ImageFromMapItems.getMapartFromItem(itemStack, player.level());
         if (mapData == MapartImageData.INVALID) {
-            sendInvalidFilledMapMessage(player);
+            // There is nothing in the world to highlight for a map in the hand
+            Messages.error(player, Component.translatable("maparthelper.invalid_filled_map"));
             return;
         }
 
@@ -106,27 +107,25 @@ public class MapartToFile {
     }
 
     public static void saveMapImageFromItemFrame(Player player, String mapartName) {
-        HitResult target = Minecraft.getInstance().hitResult;
-        if (target instanceof EntityHitResult result && result.getEntity() instanceof ItemFrame itemFrame) {
-            if (itemFrame.hasFramedMap()) {
-                MapartImageData mapData = ImageFromMapItems.getMapartFromItemFrame(
-                        itemFrame,
-                        player.level(),
-                        Direction.fromYRot(player.getYHeadRot())
-                );
-                if (mapData == MapartImageData.INVALID) {
-                    sendInvalidFilledMapMessage(player);
-                    return;
-                }
-                saveMapart(player, mapartName, mapData);
-                return;
-            }
+        ItemFrame itemFrame = getLookedAtMapFrame();
+        if (itemFrame == null) {
+            Messages.error(player, Component.translatable("map_frames_selection.is_looking_at_frame_with_map"));
+            return;
         }
 
-        CompatUtils.sendMessage(player,
-                Component.translatable("map_frames_selection.is_looking_at_frame_with_map").withStyle(ChatFormatting.RED),
-                true
+        MapartImageData mapData = ImageFromMapItems.getMapartFromItemFrame(
+                itemFrame,
+                player.level(),
+                Direction.fromYRot(player.getYHeadRot())
         );
+        if (mapData == MapartImageData.INVALID) {
+            InvalidMapsHighlight.getInstance().show(player.level(), List.of(itemFrame));
+            Messages.error(player, Component.translatable("maparthelper.invalid_filled_map"));
+            return;
+        }
+
+        InvalidMapsHighlight.getInstance().clear();
+        saveMapart(player, mapartName, mapData);
     }
 
     public static void saveImageFromItemFramesArea(Player player, String mapartName, EmptyFill fill) {
@@ -134,24 +133,24 @@ public class MapartToFile {
             MapartImageData imageData = ImageFromMapItems.getMapartFromItemFramesArea(
                     player.level(), Direction.fromYRot(player.getYHeadRot()), fill
             );
-            if (imageData == MapartImageData.INVALID) {
-                sendInvalidFilledMapMessage(player);
-                return;
-            }
 
             Component note = null;
             if (imageData.emptyPlaces() > 0) {
                 note = Component.translatable("map_frames_selection.selection_filled",
-                        imageData.emptyPlaces(), imageData.totalPlaces()).withStyle(ChatFormatting.GRAY);
+                        imageData.emptyPlaces(), imageData.totalPlaces());
             }
             saveMapart(player, mapartName, imageData, note);
+            // This also removes the red highlight of the invalid maps of the previous attempts
             FramesAreaSelectionState.getInstance().resetSelection();
         } catch (SelectionIsEmptyException e) {
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_has_no_maps")
-                    .withStyle(ChatFormatting.RED), true);
+            Messages.error(player, Component.translatable("map_frames_selection.selection_has_no_maps"));
         } catch (SelectionNotFullException e) {
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_has_empty_places")
-                    .withStyle(ChatFormatting.RED), true);
+            Messages.error(player,
+                    Component.translatable("map_frames_selection.selection_has_empty_places"),
+                    Component.translatable("map_frames_selection.selection_has_empty_places_hint"));
+        } catch (InvalidMapsException e) {
+            InvalidMapsHighlight.getInstance().show(player.level(), e.getFrames());
+            Messages.error(player, Component.translatable("maparthelper.invalid_filled_maps", e.getFrames().size()));
         }
     }
 
@@ -164,12 +163,5 @@ public class MapartToFile {
             return itemFrame;
 
         return null;
-    }
-
-    private static void sendInvalidFilledMapMessage(Player player) {
-        CompatUtils.sendMessage(player,
-                Component.translatable("maparthelper.invalid_filled_map").withStyle(ChatFormatting.RED),
-                true
-        );
     }
 }

@@ -56,19 +56,28 @@ public class MapartImageData {
         return emptyCells == null ? 1 : emptyCells.length;
     }
 
-    public void buildNativeImage(Consumer<NativeImage> imageConsumer) {
+    /**
+     * Builds the image on the image builder thread (one image at a time) and gives it to the consumer.
+     * The image is closed after that. If anything goes wrong (a huge image may not fit into the memory),
+     * the error goes to onError and is logged.
+     */
+    public void buildNativeImage(Consumer<NativeImage> imageConsumer, Consumer<Throwable> onError) {
         imageBuilder.execute(() -> {
+            NativeImage image = null;
             try {
-                NativeImage image = new NativeImage(imageWidth, imageHeight, false);
+                image = new NativeImage(imageWidth, imageHeight, false);
                 for (int i = 0; i < colors.length; i++) {
                     int x = i % imageWidth;
                     int y = i / imageWidth;
                     image.setPixel(x, y, pixelColor(x, y));
                 }
-                imageConsumer.andThen(NativeImage::close).accept(image);
-            } catch (Exception e) {
-                MapartHelper.LOGGER.error("An error occurred during execution on the mapart image: {}", e.toString());
-                throw new RuntimeException(e);
+                imageConsumer.accept(image);
+            } catch (Throwable e) {
+                MapartHelper.LOGGER.error("An error occurred during execution on the mapart image", e);
+                onError.accept(e);
+            } finally {
+                if (image != null)
+                    image.close();
             }
         });
     }

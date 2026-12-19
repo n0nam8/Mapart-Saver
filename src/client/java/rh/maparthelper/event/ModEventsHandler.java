@@ -4,5 +4,6 @@ public class ModEventsHandler {
 
     public static void registerAll() {
         MapartSelectionHandler.init();
+        InvalidMapsHandler.init();
     }
 }

@@ -7,15 +7,13 @@ import org.jetbrains.annotations.NotNull;
 
 public class CompatUtils {
 
-    public static void sendMessage(@NotNull Player player, Component message, boolean overlay) {
+    /** Sends the message to the chat of the player. It can be called from any thread */
+    public static void sendMessage(@NotNull Player player, Component message) {
         Minecraft.getInstance().execute(() -> {
             //? if >=26.1 {
-            /*if (overlay)
-                player.sendOverlayMessage(message);
-            else
-                player.sendSystemMessage(message);
+            /*player.sendSystemMessage(message);
             *///?} else
-            player.displayClientMessage(message, overlay);
+            player.displayClientMessage(message, false);
         });
     }
 }

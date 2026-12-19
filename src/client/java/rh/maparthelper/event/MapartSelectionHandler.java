@@ -5,12 +5,10 @@ import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.CommonColors;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.player.Player;
@@ -18,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import rh.maparthelper.MapartHelper;
 import rh.maparthelper.state.FramesAreaSelectionState;
 import rh.maparthelper.util.ParticleUtils;
-import rh.maparthelper.util.CompatUtils;
+import rh.maparthelper.util.Messages;
 
 public class MapartSelectionHandler {
 
@@ -106,7 +104,7 @@ public class MapartSelectionHandler {
         }
 
         if (!direction.equals(selectionState.getSelectedDirection())) {
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_not_flat").withColor(CommonColors.SOFT_RED), true);
+            Messages.send(player, Messages.Kind.ERROR, true, Component.translatable("map_frames_selection.selection_not_flat"));
             return;
         }
 
@@ -119,15 +117,19 @@ public class MapartSelectionHandler {
         };
 
         if (!isFlat) {
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_not_flat").withColor(CommonColors.SOFT_RED), true);
+            Messages.send(player, Messages.Kind.ERROR, true, Component.translatable("map_frames_selection.selection_not_flat"));
             return;
         }
 
         int flag = secondPos ? selectionState.setSelectedPos2(pos) : selectionState.setSelectedPos1(pos);
 
+        // Both corners are selected here. Clicks can repeat, so the messages are throttled
         if (flag == -1)
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.too_many_maps", FramesAreaSelectionState.MAX_MAPS).withStyle(ChatFormatting.RED), true);
+            Messages.send(player, Messages.Kind.ERROR, true,
+                    Component.translatable("map_frames_selection.too_many_maps", FramesAreaSelectionState.MAX_MAPS));
         else
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_succeeded").withColor(CommonColors.GREEN), true);
+            Messages.send(player, Messages.Kind.SUCCESS, true,
+                    Component.translatable("map_frames_selection.selection_succeeded"),
+                    Component.translatable("map_frames_selection.selection_succeeded_hint"));
     }
 }

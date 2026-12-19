@@ -13,7 +13,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import rh.maparthelper.state.FramesAreaSelectionState;
 
-import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.List;
 
 //? <26.2
@@ -44,6 +44,12 @@ public class ImageFromMapItems {
         return mapData;
     }
 
+    // Whether the frame holds a filled map whose data the client has
+    public static boolean hasValidMapData(ItemFrame itemFrame, Level level) {
+        ItemStack itemStack = itemFrame.getItem();
+        return MapItem.getSavedData(itemStack, level) != null && itemStack.get(DataComponents.MAP_ID) != null;
+    }
+
     // Item frames with filled maps in the area
     public static List<ItemFrame> getFramesWithMaps(Level level, AABB area) {
         //~ if >=26.2 'EntityType' -> 'EntityTypes' {
@@ -54,7 +60,7 @@ public class ImageFromMapItems {
     }
 
     public static MapartImageData getMapartFromItemFramesArea(Level level, Direction viewDirection, EmptyFill fill)
-            throws SelectionIsEmptyException, SelectionNotFullException {
+            throws SelectionIsEmptyException, SelectionNotFullException, InvalidMapsException {
         FramesAreaSelectionState selectionState = FramesAreaSelectionState.getInstance();
         Vec3 pos1 = selectionState.getSelectedPos1();
         Vec3 pos2 = selectionState.getSelectedPos2();
@@ -68,22 +74,16 @@ public class ImageFromMapItems {
             throw new SelectionIsEmptyException();
         }
 
-        Direction down = switch (areaDirection) {
-            case DOWN -> viewDirection;
-            case UP -> viewDirection.getOpposite();
-            default -> Direction.DOWN;
-        };
-        Direction right = down.getCounterClockWise(areaDirection.getAxis());
-        if (areaDirection.getAxisDirection() == Direction.AxisDirection.NEGATIVE)
-            right = right.getOpposite();
+        Direction down = FramesGrid.down(areaDirection, viewDirection);
+        Direction right = FramesGrid.right(areaDirection, down);
 
-        int width = Math.abs(comparingBlockPosAlignDirection(right).compare(BlockPos.containing(pos1), BlockPos.containing(pos2))) + 1;
-        int height = Math.abs(comparingBlockPosAlignDirection(down).compare(BlockPos.containing(pos1), BlockPos.containing(pos2))) + 1;
+        FramesGrid.Bounds bounds = FramesGrid.Bounds.ofCorners(pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z);
+        int width = bounds.size(right.getAxis());
+        int height = bounds.size(down.getAxis());
         int size = width * height;
 
         // Every frame goes to the cell that matches its position in the area,
         // so the gaps do not shift the other maps
-        FramesGrid.Bounds bounds = FramesGrid.Bounds.ofCorners(pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z);
         ItemFrame[] cells = new ItemFrame[size];
         int found = 0;
         for (ItemFrame itemFrame : itemFrames) {
@@ -108,6 +108,7 @@ public class ImageFromMapItems {
         int imageWidth = width * 128;
         byte[] colors = new byte[imageWidth * height * 128];
         boolean[] emptyCells = new boolean[size];
+        List<ItemFrame> invalidFrames = new ArrayList<>();
         for (int ind = 0; ind < size; ind++) {
             ItemFrame itemFrame = cells[ind];
             if (itemFrame == null) {
@@ -117,7 +118,11 @@ public class ImageFromMapItems {
             }
 
             MapartImageData mapData = getMapartFromItemFrame(itemFrame, level, viewDirection);
-            if (mapData == MapartImageData.INVALID) return MapartImageData.INVALID;
+            if (mapData == MapartImageData.INVALID) {
+                // Check all the other maps too, so the player gets all the invalid ones at once
+                invalidFrames.add(itemFrame);
+                continue;
+            }
 
             int x0 = 128 * (ind % width);
             int y0 = 128 * (ind / width);
@@ -128,17 +133,10 @@ public class ImageFromMapItems {
                 colors[resultY * imageWidth + resultX] = mapData.colors[j];
             }
         }
+        if (!invalidFrames.isEmpty()) {
+            throw new InvalidMapsException(invalidFrames);
+        }
         return new MapartImageData(imageWidth, height * 128, colors, emptyCells, fill.argb());
-    }
-
-    private static Comparator<BlockPos> comparingBlockPosAlignDirection(Direction direction) {
-        return (pos1, pos2) -> {
-            Direction.Axis axis = direction.getAxis();
-            boolean negative = direction.getAxisDirection() == Direction.AxisDirection.NEGATIVE;
-            int v1 = pos1.get(axis);
-            int v2 = pos2.get(axis);
-            return negative ? v2 - v1 : v1 - v2;
-        };
     }
 
     public static int getMapRotation(ItemFrame itemFrame, Direction viewDirection) {

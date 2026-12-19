@@ -7,8 +7,8 @@ plugins {
 
 val isObfuscated = !loomx.isUnobfuscated
 
-version = "${property("mod.version")}+mc${sc.current.version}"
-base.archivesName = (property("mod.name") as String).lowercase().replace(" ", "-")
+version = "${property("mod.version")}-${sc.current.version}"
+base.archivesName = (property("mod.name") as String).replace(" ", "-")
 
 val requiredJava = when {
     sc.current.parsed >= "26.0" -> JavaVersion.VERSION_25

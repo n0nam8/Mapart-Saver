@@ -30,10 +30,14 @@ public class ParticleUtils {
     }
 
     public static void drawSelectionBox(Level world, Vec3 pos1, Vec3 pos2, Direction direction) {
+        drawSelectionBox(world, pos1, pos2, direction, MapartHelper.SELECTION_COLOR);
+    }
+
+    public static void drawSelectionBox(Level world, Vec3 pos1, Vec3 pos2, Direction direction, int color) {
         if (world == null) return;
 
         float scale = pos1.distanceTo(pos2) > 4 ? 0.6f : 0.4f;
-        DustParticleOptions particle = new DustParticleOptions(MapartHelper.SELECTION_COLOR, scale);
+        DustParticleOptions particle = new DustParticleOptions(color, scale);
 
         double xMin = Math.min(pos1.x, pos2.x) - 0.5;
         double xMax = Math.max(pos1.x, pos2.x) + 0.5;

@@ -11,7 +11,6 @@ import rh.maparthelper.maps.ImageFromMapItems;
 import rh.maparthelper.state.FramesAreaSelectionState;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -19,8 +18,9 @@ import java.util.Set;
  * Finds the whole wall of maps the player is looking at and makes it the current selection.
  * <p>
  * The wall is the set of item frames with maps that face the same way, hang in the same plane and are
- * connected with the looked at frame through side-adjacent frames. The selection is the rectangle that
- * contains all of them, so gaps inside it are possible (see {@link rh.maparthelper.maps.EmptyFill}).
+ * connected with the looked at frame through side-adjacent frames. The selection is the smallest rectangle that
+ * contains all of them, so gaps inside it are possible (see {@link rh.maparthelper.maps.EmptyFill}). Frames
+ * with maps that are inside the rectangle belong to the saved image even if they are not connected to the wall.
  */
 final class WallSelector {
     private WallSelector() {
@@ -33,9 +33,9 @@ final class WallSelector {
     }
 
     /**
-     * @param found  the number of item frames with maps in the wall
-     * @param width  width of the selected area in maps
-     * @param height height of the selected area in maps
+     * @param found  the number of item frames with maps inside the selected area
+     * @param width  width of the selected area in maps (the same as in the saved image)
+     * @param height height of the selected area in maps (the same as in the saved image)
      */
     record Result(Status status, int found, int width, int height) {
         static Result failure(Status status, int found) {
@@ -47,7 +47,12 @@ final class WallSelector {
     // A row of the largest possible number of maps needs MAX_MAPS - 1 blocks, so this always covers it
     private static final double SEARCH_RADIUS = FramesAreaSelectionState.MAX_MAPS;
 
-    static Result selectFromCrosshair(Level level) {
+    /**
+     * @param viewDirection the horizontal direction the player looks in. It is needed for the walls on a ceiling
+     *                      or a floor: the saved image is turned according to it, so it decides what the width
+     *                      and the height are
+     */
+    static Result selectFromCrosshair(Level level, Direction viewDirection) {
         ItemFrame start = MapartToFile.getLookedAtMapFrame();
         if (start == null)
             return Result.failure(Status.NO_MAP_IN_SIGHT, 0);
@@ -90,6 +95,27 @@ final class WallSelector {
             maxZ = Math.max(maxZ, p.getZ());
         }
 
+        // The same width and height as the saved image will have. The size is checked before the selection
+        // is touched, so a wall that is too big does not drop the selection the player already has
+        FramesGrid.Bounds bounds = new FramesGrid.Bounds(minX, maxX, minY, maxY, minZ, maxZ);
+        Direction down = FramesGrid.down(facing, viewDirection);
+        Direction right = FramesGrid.right(facing, down);
+        int width = bounds.size(right.getAxis());
+        int height = bounds.size(down.getAxis());
+
+        // All the frames of the plane inside the rectangle are saved, not only the connected ones
+        int found = 0;
+        for (ItemFrame frame : frames.values()) {
+            BlockPos p = frame.blockPosition();
+            if (p.getX() >= minX && p.getX() <= maxX
+                    && p.getY() >= minY && p.getY() <= maxY
+                    && p.getZ() >= minZ && p.getZ() <= maxZ)
+                found++;
+        }
+
+        if ((long) width * height > FramesAreaSelectionState.MAX_MAPS)
+            return Result.failure(Status.TOO_MANY, found);
+
         // Make the selection the same way as it is made by clicking the item frames
         Vec3 pos1 = selectionPoint(new BlockPos(minX, minY, minZ), facing);
         Vec3 pos2 = selectionPoint(new BlockPos(maxX, maxY, maxZ), facing);
@@ -99,14 +125,12 @@ final class WallSelector {
         selectionState.setSelectedDirection(facing);
         selectionState.setSelectedPos1(pos1);
         if (selectionState.setSelectedPos2(pos2) < 0) {
+            // Not expected: the size has just been checked
             selectionState.resetSelection();
-            return Result.failure(Status.TOO_MANY, wall.size());
+            return Result.failure(Status.TOO_MANY, found);
         }
 
-        // The same sizes as FramesAreaSelectionState checks against the limit
-        int width = (facing.getAxis() == Direction.Axis.X ? maxZ - minZ : maxX - minX) + 1;
-        int height = (facing.getAxis() == Direction.Axis.Y ? maxZ - minZ : maxY - minY) + 1;
-        return new Result(Status.OK, wall.size(), width, height);
+        return new Result(Status.OK, found, width, height);
     }
 
     private static long cellKeyOf(Direction facing, BlockPos p) {

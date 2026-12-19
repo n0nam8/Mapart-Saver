@@ -30,6 +30,11 @@ public final class FramesGrid {
             return (int) Math.floor(v);
         }
 
+        /** How many blocks the area takes along the axis */
+        public int size(Direction.Axis axis) {
+            return max(axis) - min(axis) + 1;
+        }
+
         int min(Direction.Axis axis) {
             return switch (axis) {
                 case X -> minX;
@@ -45,6 +50,24 @@ public final class FramesGrid {
                 case Z -> maxZ;
             };
         }
+    }
+
+    /**
+     * The direction rows of the saved image go in (from the top of the image to its bottom) for an area
+     * of frames that face the given way. For a ceiling or a floor it depends on where the player looks.
+     */
+    public static Direction down(Direction areaDirection, Direction viewDirection) {
+        return switch (areaDirection) {
+            case DOWN -> viewDirection;
+            case UP -> viewDirection.getOpposite();
+            default -> Direction.DOWN;
+        };
+    }
+
+    /** The direction columns of the saved image go in (from the left of the image to its right) */
+    public static Direction right(Direction areaDirection, Direction down) {
+        Direction right = down.getCounterClockWise(areaDirection.getAxis());
+        return areaDirection.getAxisDirection() == Direction.AxisDirection.NEGATIVE ? right.getOpposite() : right;
     }
 
     /** Column of the frame placed in the block (x, y, z) */

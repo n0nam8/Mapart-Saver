@@ -1,15 +1,17 @@
 package rh.maparthelper.state;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import rh.maparthelper.util.CompatUtils;
+import rh.maparthelper.util.Messages;
 
 public class FramesAreaSelectionState {
-    /** The largest area (in maps) that can be selected and saved */
-    public static final int MAX_MAPS = 1024;
+    /**
+     * The largest area (in maps) that can be selected and saved. The saved image of the largest area is
+     * 128 x 128 x 2048 pixels, that is about 134 MB of native memory (plus 34 MB of the Java heap) while it is built
+     */
+    public static final int MAX_MAPS = 2048;
 
     private static final FramesAreaSelectionState INSTANCE = new FramesAreaSelectionState();
 
@@ -28,13 +30,14 @@ public class FramesAreaSelectionState {
     public void selectFramesArea(Player player) {
         if (selectedPos1 != null || isSelectingFramesArea) {
             resetSelection();
-            CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.selection_stopped").withStyle(ChatFormatting.DARK_AQUA), true);
+            Messages.info(player, Component.translatable("map_frames_selection.selection_stopped"));
             return;
         }
         isSelectingFramesArea = true;
 
-        CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.tip_selecting_pos").withStyle(ChatFormatting.DARK_AQUA), false);
-        CompatUtils.sendMessage(player, Component.translatable("map_frames_selection.tip_stop_selection").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), false);
+        Messages.info(player,
+                Component.translatable("map_frames_selection.tip_selecting_pos"),
+                Component.translatable("map_frames_selection.tip_stop_selection"));
     }
 
     public Vec3 getSelectedPos() {
@@ -118,5 +121,7 @@ public class FramesAreaSelectionState {
         selectedDirection = null;
         selectedPos1 = null;
         selectedPos2 = null;
+        // The red highlight of invalid maps belongs to the area that was selected
+        InvalidMapsHighlight.getInstance().clear();
     }
 }
