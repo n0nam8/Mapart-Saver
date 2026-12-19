@@ -5,10 +5,11 @@
 <h1 align="center">Mapart Saver</h1>
 
 <p align="center">
-  <a href="https://github.com/n0nam8/Mapart-Saver/releases/"><img src="https://img.shields.io/github/release/n0nam8/Mapart-Saver.svg" alt="Release"/></a>
-  <a href="#supported-versions"><img src="https://img.shields.io/badge/MC-1.21.8%20%7C%201.21.11%20%7C%2026.1%20%7C%2026.2%20%7C%2026.3-brightgreen.svg" alt="Minecraft"/></a>
+  <a href="https://github.com/n0nam8/Mapart-Saver/releases/"><img src="https://img.shields.io/github/release/n0nam8/Mapart-Saver" alt="Release"/></a>
+  <a href="#supported-versions"><img src="https://img.shields.io/badge/minecraft-1.21.8%20%7C%201.21.11%20%7C%2026.1%20%7C%2026.2%20%7C%2026.3-green.svg" alt="Minecraft"/></a>
   <a href="https://github.com/n0nam8/Mapart-Saver/releases/"><img src="https://img.shields.io/github/downloads/n0nam8/Mapart-Saver/total.svg" alt="GitHub All Releases"/></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/n0nam8/Mapart-Saver?logo=gnu"></a>
+  <a href="https://github.com/n0nam8/Mapart-Saver/issues/"><img src="https://img.shields.io/badge/contributions-welcome-green.svg?style=flat" alt="Contributions welcome"/></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/n0nam8/Mapart-Saver"></a>
 </p>
 
 A stripped-down fork of [Mapart Helper](https://github.com/Redheris/Mapart-Helper) by Redheris.
