@@ -11,13 +11,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * All the messages of the mod go to the chat through this class, so they look the same:
- * <ul>
- *     <li>every message starts with the [Mapart Saver] tag, so it is easy to tell from other chat lines;</li>
- *     <li>the colour shows the kind: red is an error, green is a success, blue is information;</li>
- *     <li>one event is one chat message: the main line, then the gray indented hint lines (if any);</li>
- *     <li>a message that can be caused by every click (see {@link #send}) is not repeated for a few seconds.</li>
- * </ul>
+ * Chat messages of the mod: the [Mapart Saver] tag, the text coloured by its kind
+ * (blue is information, green is success, red is an error), then gray hint lines (if any)
  */
 public final class Messages {
     private Messages() {
@@ -35,36 +30,35 @@ public final class Messages {
         }
     }
 
-    /** The same throttled message is not sent again within this time */
     private static final long THROTTLE_MS = 5000;
-    // The time of the last throttled messages by their text. Used only by the client thread
+    // When each throttled message was sent last, by its text. Used by the client thread only
     private static final Map<String, Long> LAST_SENT = new HashMap<>();
 
     public static void info(Player player, Component main, Component... hints) {
-        send(player, Kind.INFO, false, main, hints);
+        deliver(player, Kind.INFO, false, main, hints);
     }
 
     public static void success(Player player, Component main, Component... hints) {
-        send(player, Kind.SUCCESS, false, main, hints);
+        deliver(player, Kind.SUCCESS, false, main, hints);
     }
 
     public static void error(Player player, Component main, Component... hints) {
-        send(player, Kind.ERROR, false, main, hints);
+        deliver(player, Kind.ERROR, false, main, hints);
     }
 
-    /** A line of chat as it is: without the tag and the colour (for the list of commands) */
+    /** For messages that every click can cause: the same message is not sent again for a few seconds */
+    public static void sendThrottled(Player player, Kind kind, Component main, Component... hints) {
+        deliver(player, kind, true, main, hints);
+    }
+
+    /** A chat line as it is, without the tag */
     public static void plain(Player player, Component message) {
         CompatUtils.sendMessage(player, message);
     }
 
-    /**
-     * @param throttled for the messages that are caused by clicks while selecting an area: the same message
-     *                  is not shown again for a few seconds, so clicking again and again does not flood the chat
-     * @param hints     additional lines in gray (null ones are skipped)
-     */
-    public static void send(Player player, Kind kind, boolean throttled, Component main, Component... hints) {
+    private static void deliver(Player player, Kind kind, boolean throttled, Component main, Component... hints) {
         MutableComponent message = Component.empty()
-                .append(prefix())
+                .append(tag())
                 .append(main.copy().withStyle(kind.color));
         for (Component hint : hints) {
             if (hint != null)
@@ -85,14 +79,14 @@ public final class Messages {
             return true;
 
         LAST_SENT.put(key, now);
-        if (LAST_SENT.size() > 32)
-            LAST_SENT.values().removeIf(time -> now - time >= THROTTLE_MS);
+        LAST_SENT.values().removeIf(time -> now - time >= THROTTLE_MS);
         return false;
     }
 
-    private static Component prefix() {
-        return Component.literal("[").withStyle(ChatFormatting.DARK_GRAY)
-                .append(Component.literal(MapartHelper.MOD_NAME).withStyle(ChatFormatting.AQUA))
-                .append(Component.literal("] ").withStyle(ChatFormatting.DARK_GRAY));
+    private static Component tag() {
+        return Component.empty()
+                .append(Component.literal("[").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(MapartHelper.MOD_NAME).withStyle(ChatFormatting.GREEN))
+                .append(Component.literal("] ").withStyle(ChatFormatting.GRAY));
     }
 }

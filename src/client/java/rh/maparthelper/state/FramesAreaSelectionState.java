@@ -7,10 +7,7 @@ import net.minecraft.world.phys.Vec3;
 import rh.maparthelper.util.Messages;
 
 public class FramesAreaSelectionState {
-    /**
-     * The largest area (in maps) that can be selected and saved. The saved image of the largest area is
-     * 128 x 128 x 2048 pixels, that is about 134 MB of native memory (plus 34 MB of the Java heap) while it is built
-     */
+    /** The image of the largest area has about 33.5 million pixels: ~134 MB of native memory while it is built */
     public static final int MAX_MAPS = 2048;
 
     private static final FramesAreaSelectionState INSTANCE = new FramesAreaSelectionState();
@@ -121,7 +118,7 @@ public class FramesAreaSelectionState {
         selectedDirection = null;
         selectedPos1 = null;
         selectedPos2 = null;
-        // The red highlight of invalid maps belongs to the area that was selected
+        // The highlight of invalid maps belongs to the selection
         InvalidMapsHighlight.getInstance().clear();
     }
 }

@@ -104,7 +104,7 @@ public class MapartSelectionHandler {
         }
 
         if (!direction.equals(selectionState.getSelectedDirection())) {
-            Messages.send(player, Messages.Kind.ERROR, true, Component.translatable("map_frames_selection.selection_not_flat"));
+            Messages.sendThrottled(player, Messages.Kind.ERROR, Component.translatable("map_frames_selection.selection_not_flat"));
             return;
         }
 
@@ -117,18 +117,17 @@ public class MapartSelectionHandler {
         };
 
         if (!isFlat) {
-            Messages.send(player, Messages.Kind.ERROR, true, Component.translatable("map_frames_selection.selection_not_flat"));
+            Messages.sendThrottled(player, Messages.Kind.ERROR, Component.translatable("map_frames_selection.selection_not_flat"));
             return;
         }
 
         int flag = secondPos ? selectionState.setSelectedPos2(pos) : selectionState.setSelectedPos1(pos);
 
-        // Both corners are selected here. Clicks can repeat, so the messages are throttled
         if (flag == -1)
-            Messages.send(player, Messages.Kind.ERROR, true,
+            Messages.sendThrottled(player, Messages.Kind.ERROR,
                     Component.translatable("map_frames_selection.too_many_maps", FramesAreaSelectionState.MAX_MAPS));
         else
-            Messages.send(player, Messages.Kind.SUCCESS, true,
+            Messages.sendThrottled(player, Messages.Kind.SUCCESS,
                     Component.translatable("map_frames_selection.selection_succeeded"),
                     Component.translatable("map_frames_selection.selection_succeeded_hint"));
     }

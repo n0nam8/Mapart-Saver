@@ -11,14 +11,14 @@ import java.util.function.Consumer;
 
 public class MapartImageData {
     private static final ExecutorService imageBuilder = Executors.newSingleThreadExecutor(
-            new ThreadFactoryBuilder().setNameFormat("Mapart Gallery/Image Builder").build()
+            new ThreadFactoryBuilder().setNameFormat("Mapart Saver/Image Builder").build()
     );
 
     public static final MapartImageData INVALID = new MapartImageData(null);
     public final int imageWidth;
     public final int imageHeight;
     public byte[] colors;
-    // Places of the image (128x128 cells, row by row) where there was no map. null if there are none
+    // One flag per map-sized place of the image, row by row: true if the place has no map. null for a single map
     private final boolean[] emptyCells;
     private final int emptyArgb;
 
@@ -38,7 +38,6 @@ public class MapartImageData {
         this(128, 128, colors);
     }
 
-    // ARGB colour of the pixel (x, y) of the image
     public int pixelColor(int x, int y) {
         boolean isEmptyPlace = emptyCells != null && emptyCells[(y / 128) * (imageWidth / 128) + x / 128];
         return isEmptyPlace ? emptyArgb : MapColor.getColorFromPackedId(colors[y * imageWidth + x]);
@@ -57,9 +56,8 @@ public class MapartImageData {
     }
 
     /**
-     * Builds the image on the image builder thread (one image at a time) and gives it to the consumer.
-     * The image is closed after that. If anything goes wrong (a huge image may not fit into the memory),
-     * the error goes to onError and is logged.
+     * Builds the image on the single image builder thread, gives it to the consumer and closes it.
+     * Errors (a huge image may not fit into the memory) are logged and go to onError.
      */
     public void buildNativeImage(Consumer<NativeImage> imageConsumer, Consumer<Throwable> onError) {
         imageBuilder.execute(() -> {

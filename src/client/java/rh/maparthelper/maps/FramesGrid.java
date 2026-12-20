@@ -6,19 +6,14 @@ import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * Geometry of a flat wall of item frames. It works only with plain numbers (no world access).
- * <p>
- * A cell is a (column, row) place in the saved image. Columns are counted from the start of the area
- * along the "right" direction and rows along the "down" direction.
- */
+/** Geometry of a flat wall of item frames. It works with plain numbers only, without the world */
 public final class FramesGrid {
     private FramesGrid() {
     }
 
-    /** Block bounds of a selected area (both ends inclusive) */
+    /** Block bounds of an area, both ends inclusive */
     public record Bounds(int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
-        /** Bounds of the area between two opposite corners given as (any) points inside the corner blocks */
+        /** Bounds of the area between two corners that are given as points inside the corner blocks */
         public static Bounds ofCorners(double x1, double y1, double z1, double x2, double y2, double z2) {
             return new Bounds(
                     floor(Math.min(x1, x2)), floor(Math.max(x1, x2)),
@@ -30,7 +25,6 @@ public final class FramesGrid {
             return (int) Math.floor(v);
         }
 
-        /** How many blocks the area takes along the axis */
         public int size(Direction.Axis axis) {
             return max(axis) - min(axis) + 1;
         }
@@ -52,10 +46,7 @@ public final class FramesGrid {
         }
     }
 
-    /**
-     * The direction rows of the saved image go in (from the top of the image to its bottom) for an area
-     * of frames that face the given way. For a ceiling or a floor it depends on where the player looks.
-     */
+    /** The direction rows of the image go in (top to bottom). On a ceiling or a floor it depends on where the player looks */
     public static Direction down(Direction areaDirection, Direction viewDirection) {
         return switch (areaDirection) {
             case DOWN -> viewDirection;
@@ -64,23 +55,19 @@ public final class FramesGrid {
         };
     }
 
-    /** The direction columns of the saved image go in (from the left of the image to its right) */
     public static Direction right(Direction areaDirection, Direction down) {
         Direction right = down.getCounterClockWise(areaDirection.getAxis());
         return areaDirection.getAxisDirection() == Direction.AxisDirection.NEGATIVE ? right.getOpposite() : right;
     }
 
-    /** Column of the frame placed in the block (x, y, z) */
     public static int column(Direction right, int x, int y, int z, Bounds bounds) {
         return distanceFromStart(right, x, y, z, bounds);
     }
 
-    /** Row of the frame placed in the block (x, y, z) */
     public static int row(Direction down, int x, int y, int z, Bounds bounds) {
         return distanceFromStart(down, x, y, z, bounds);
     }
 
-    // How many blocks the position is from the start of the area when going in the direction
     private static int distanceFromStart(Direction direction, int x, int y, int z, Bounds bounds) {
         Direction.Axis axis = direction.getAxis();
         int value = switch (axis) {
@@ -93,7 +80,7 @@ public final class FramesGrid {
                 : bounds.max(axis) - value;
     }
 
-    /** The coordinate that is the same for all the frames of one flat wall */
+    // For a wall facing the given way: planeCoord is the same for all its frames, planeA and planeB vary along it
     public static int planeCoord(Direction facing, int x, int y, int z) {
         return switch (facing.getAxis()) {
             case X -> x;
@@ -102,12 +89,10 @@ public final class FramesGrid {
         };
     }
 
-    /** First of the two coordinates that vary along the wall */
     public static int planeA(Direction facing, int x, int y, int z) {
         return facing.getAxis() == Direction.Axis.X ? z : x;
     }
 
-    /** Second of the two coordinates that vary along the wall */
     public static int planeB(Direction facing, int x, int y, int z) {
         return facing.getAxis() == Direction.Axis.Y ? z : y;
     }
@@ -116,7 +101,6 @@ public final class FramesGrid {
         return ((long) a << 32) | (b & 0xFFFFFFFFL);
     }
 
-    /** The cells that are connected with the start cell through side-adjacent cells (the start is included) */
     public static Set<Long> connected(Set<Long> cells, long start) {
         Set<Long> seen = new HashSet<>();
         if (!cells.contains(start))

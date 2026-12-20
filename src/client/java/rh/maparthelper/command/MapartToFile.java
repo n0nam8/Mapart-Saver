@@ -33,8 +33,7 @@ import java.util.List;
 
 public class MapartToFile {
     private final static Path SAVED_MAPS_DIR = FabricLoader.getInstance().getGameDir().resolve("saved_maps");
-    // The name of the file when the player did not give one
-    private static final String DEFAULT_NAME = "New map";
+    public static final String DEFAULT_NAME = "New map";
 
     public static void initializeSavesDir() {
         try {
@@ -51,12 +50,10 @@ public class MapartToFile {
         saveMapart(player, mapartName, imageData, null);
     }
 
-    // The note (if any) is added to the message that the mapart is saved
     public static void saveMapart(Player player, String mapartName, MapartImageData imageData, Component note) {
         String baseName = FileUtils.sanitizeFilename(mapartName, DEFAULT_NAME);
 
-        // A free file name is chosen on the thread that writes the file. It is the only thread that builds
-        // the images one by one, so two saves in a row can't get the same name and overwrite each other
+        // The name is chosen on the thread that writes the files (there is only one), so saves in a row can't get the same name
         imageData.buildNativeImage(image -> {
             try {
                 String filename = FileUtils.makeUniqueFilename(SAVED_MAPS_DIR, baseName, "png");
@@ -98,7 +95,6 @@ public class MapartToFile {
 
         MapartImageData mapData = ImageFromMapItems.getMapartFromItem(itemStack, player.level());
         if (mapData == MapartImageData.INVALID) {
-            // There is nothing in the world to highlight for a map in the hand
             Messages.error(player, Component.translatable("maparthelper.invalid_filled_map"));
             return;
         }
@@ -140,7 +136,6 @@ public class MapartToFile {
                         imageData.emptyPlaces(), imageData.totalPlaces());
             }
             saveMapart(player, mapartName, imageData, note);
-            // This also removes the red highlight of the invalid maps of the previous attempts
             FramesAreaSelectionState.getInstance().resetSelection();
         } catch (SelectionIsEmptyException e) {
             Messages.error(player, Component.translatable("map_frames_selection.selection_has_no_maps"));
@@ -154,7 +149,6 @@ public class MapartToFile {
         }
     }
 
-    // The item frame with a filled map the player is looking at
     public static ItemFrame getLookedAtMapFrame() {
         HitResult target = Minecraft.getInstance().hitResult;
         if (target instanceof EntityHitResult result

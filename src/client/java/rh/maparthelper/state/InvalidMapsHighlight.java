@@ -9,20 +9,13 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * The item frames whose maps could not be saved because they are invalid (see {@link rh.maparthelper.maps.InvalidMapsException}).
- * They are highlighted with red particles (see {@link rh.maparthelper.event.InvalidMapsHandler}) until
- * <ul>
- *     <li>the map of the frame becomes valid (its data arrived) or the frame is gone, or</li>
- *     <li>a save of this frame or area succeeds, or the area selection is reset, or</li>
- *     <li>the player leaves the world, or {@link #LIFETIME_TICKS} pass.</li>
- * </ul>
+ * The item frames whose maps could not be saved because the maps are invalid. They are outlined with red
+ * particles until the map becomes valid or the frame is gone, the selection is reset or saved,
+ * the player leaves the world, or a minute passes.
  */
 public final class InvalidMapsHighlight {
-    /** At most this many frames are highlighted: every one of them costs a few dozen particles per second */
     public static final int MAX_FRAMES = 64;
-    /** The highlight disappears by itself after this time (one minute) */
     public static final int LIFETIME_TICKS = 20 * 60;
-    /** The particles are spawned once in this many ticks */
     public static final int DRAW_INTERVAL_TICKS = 5;
 
     private static final InvalidMapsHighlight INSTANCE = new InvalidMapsHighlight();
@@ -63,18 +56,13 @@ public final class InvalidMapsHighlight {
         return frames;
     }
 
-    /**
-     * Called every client tick while the highlight is active.
-     *
-     * @return true if the particles should be spawned on this tick
-     */
+    /** Called every client tick while the highlight is active. Returns true if the particles are to be spawned now */
     public boolean tick(Level currentLevel) {
         if (currentLevel != level || --ticksLeft <= 0) {
             clear();
             return false;
         }
 
-        // Checking the maps is cheap but there is no need to do it every tick
         if (ticksLeft % DRAW_INTERVAL_TICKS != 0)
             return false;
 

@@ -9,15 +9,12 @@ import java.util.function.Predicate;
 
 public class FileUtils {
 
-    /** The longest name (in characters) that is kept, so that the name with a suffix like " (12).png" fits any file system */
     private static final int MAX_FILENAME_LENGTH = 100;
 
     /**
-     * Makes a name that is safe to use as a file name on any OS: the characters that file names can't contain
-     * (\ / : * ? " < > | and control characters) become "_", dots and spaces around the name are removed,
-     * names reserved by Windows (CON, NUL, COM1...) get a "_" prefix, a very long name is cut.
-     *
-     * @return the cleaned name, or the fallback if nothing is left of the given one (or it is null)
+     * Makes a name that is safe as a file name on any OS: forbidden characters become "_", a long name is cut,
+     * names reserved by Windows (CON, NUL...) get a "_" prefix.
+     * Returns the fallback if nothing is left (or the name is null).
      */
     public static @NotNull String sanitizeFilename(@Nullable String name, @NotNull String fallback) {
         if (name == null)
@@ -26,7 +23,7 @@ public class FileUtils {
         String result = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
         if (result.codePointCount(0, result.length()) > MAX_FILENAME_LENGTH)
             result = result.substring(0, result.offsetByCodePoints(0, MAX_FILENAME_LENGTH));
-        // A name can't start or end with dots (hidden files, Windows) or end with a space (Windows)
+        // No leading dots (a hidden file) and no trailing dots or spaces (not allowed on Windows)
         result = result.replaceAll("^[.\\s]+|[.\\s]+$", "");
 
         if (result.matches("(?i)(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\\..*)?"))

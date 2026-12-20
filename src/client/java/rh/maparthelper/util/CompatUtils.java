@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 
 public class CompatUtils {
 
-    /** Sends the message to the chat of the player. It can be called from any thread */
+    /** Can be called from any thread */
     public static void sendMessage(@NotNull Player player, Component message) {
         Minecraft.getInstance().execute(() -> {
             //? if >=26.1 {

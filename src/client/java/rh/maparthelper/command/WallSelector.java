@@ -15,44 +15,41 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Finds the whole wall of maps the player is looking at and makes it the current selection.
- * <p>
- * The wall is the set of item frames with maps that face the same way, hang in the same plane and are
- * connected with the looked at frame through side-adjacent frames. The selection is the smallest rectangle that
- * contains all of them, so gaps inside it are possible (see {@link rh.maparthelper.maps.EmptyFill}). Frames
- * with maps that are inside the rectangle belong to the saved image even if they are not connected to the wall.
+ * Selects the wall of maps the player is looking at: the item frames with maps that face the same way,
+ * hang in one plane and touch each other by their sides. The selection is the smallest rectangle around them,
+ * and every frame with a map inside the rectangle belongs to the saved image, connected or not.
  */
 final class WallSelector {
     private WallSelector() {
     }
 
     enum Status {
+        /** The wall is selected */
         OK,
+        /** The wall is already the selected area, so there is nothing to change */
+        UNCHANGED,
+        /** The player does not look at a map */
         NO_MAP_IN_SIGHT,
         TOO_MANY
     }
 
-    /**
-     * @param found  the number of item frames with maps inside the selected area
-     * @param width  width of the selected area in maps (the same as in the saved image)
-     * @param height height of the selected area in maps (the same as in the saved image)
-     */
+    /** Width and height are in maps, the same as in the saved image; found is the number of maps inside the area */
     record Result(Status status, int found, int width, int height) {
         static Result failure(Status status, int found) {
             return new Result(status, found, 0, 0);
         }
     }
 
-    // How far from the looked at frame (in blocks, along the wall) the other frames are searched for.
-    // A row of the largest possible number of maps needs MAX_MAPS - 1 blocks, so this always covers it
+    // The farthest frame of a row of MAX_MAPS maps is MAX_MAPS - 1 blocks away, so the whole row is within this radius
     private static final double SEARCH_RADIUS = FramesAreaSelectionState.MAX_MAPS;
 
     /**
-     * @param viewDirection the horizontal direction the player looks in. It is needed for the walls on a ceiling
-     *                      or a floor: the saved image is turned according to it, so it decides what the width
-     *                      and the height are
+     * @param viewDirection the horizontal direction the player looks in. On a ceiling or a floor
+     *                      it decides which side of the area is the width and which is the height
      */
     static Result selectFromCrosshair(Level level, Direction viewDirection) {
+        FramesAreaSelectionState selectionState = FramesAreaSelectionState.getInstance();
+
         ItemFrame start = MapartToFile.getLookedAtMapFrame();
         if (start == null)
             return Result.failure(Status.NO_MAP_IN_SIGHT, 0);
@@ -95,15 +92,12 @@ final class WallSelector {
             maxZ = Math.max(maxZ, p.getZ());
         }
 
-        // The same width and height as the saved image will have. The size is checked before the selection
-        // is touched, so a wall that is too big does not drop the selection the player already has
         FramesGrid.Bounds bounds = new FramesGrid.Bounds(minX, maxX, minY, maxY, minZ, maxZ);
         Direction down = FramesGrid.down(facing, viewDirection);
         Direction right = FramesGrid.right(facing, down);
         int width = bounds.size(right.getAxis());
         int height = bounds.size(down.getAxis());
 
-        // All the frames of the plane inside the rectangle are saved, not only the connected ones
         int found = 0;
         for (ItemFrame frame : frames.values()) {
             BlockPos p = frame.blockPosition();
@@ -113,24 +107,27 @@ final class WallSelector {
                 found++;
         }
 
+        // Checked before the selection is touched: a wall that is too big must not drop the current selection
         if ((long) width * height > FramesAreaSelectionState.MAX_MAPS)
             return Result.failure(Status.TOO_MANY, found);
 
-        // Make the selection the same way as it is made by clicking the item frames
-        Vec3 pos1 = selectionPoint(new BlockPos(minX, minY, minZ), facing);
-        Vec3 pos2 = selectionPoint(new BlockPos(maxX, maxY, maxZ), facing);
+        if (isSelected(selectionState, facing, bounds))
+            return new Result(Status.UNCHANGED, found, width, height);
 
-        FramesAreaSelectionState selectionState = FramesAreaSelectionState.getInstance();
         selectionState.resetSelection();
         selectionState.setSelectedDirection(facing);
-        selectionState.setSelectedPos1(pos1);
-        if (selectionState.setSelectedPos2(pos2) < 0) {
-            // Not expected: the size has just been checked
-            selectionState.resetSelection();
-            return Result.failure(Status.TOO_MANY, found);
-        }
+        selectionState.setSelectedPos1(selectionPoint(new BlockPos(minX, minY, minZ), facing));
+        selectionState.setSelectedPos2(selectionPoint(new BlockPos(maxX, maxY, maxZ), facing));
 
         return new Result(Status.OK, found, width, height);
+    }
+
+    private static boolean isSelected(FramesAreaSelectionState state, Direction facing, FramesGrid.Bounds bounds) {
+        Vec3 pos1 = state.getSelectedPos1();
+        Vec3 pos2 = state.getSelectedPos2();
+        return pos1 != null && pos2 != null
+                && state.getSelectedDirection() == facing
+                && FramesGrid.Bounds.ofCorners(pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z).equals(bounds);
     }
 
     private static long cellKeyOf(Direction facing, BlockPos p) {
@@ -139,8 +136,7 @@ final class WallSelector {
                 FramesGrid.planeB(facing, p.getX(), p.getY(), p.getZ()));
     }
 
-    // The point on the item frame's side of the block the frame is attached to
-    // (the same as MapartSelectionHandler makes for a clicked item frame)
+    // The same point that MapartSelectionHandler makes for a clicked item frame
     private static Vec3 selectionPoint(BlockPos framePos, Direction facing) {
         return Vec3.atCenterOf(framePos.relative(facing.getOpposite())).relative(facing, 0.53);
     }

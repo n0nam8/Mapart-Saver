@@ -44,13 +44,11 @@ public class ImageFromMapItems {
         return mapData;
     }
 
-    // Whether the frame holds a filled map whose data the client has
     public static boolean hasValidMapData(ItemFrame itemFrame, Level level) {
         ItemStack itemStack = itemFrame.getItem();
         return MapItem.getSavedData(itemStack, level) != null && itemStack.get(DataComponents.MAP_ID) != null;
     }
 
-    // Item frames with filled maps in the area
     public static List<ItemFrame> getFramesWithMaps(Level level, AABB area) {
         //~ if >=26.2 'EntityType' -> 'EntityTypes' {
         List<ItemFrame> itemFrames = level.getEntities(EntityType.ITEM_FRAME, area, ItemFrame::hasFramedMap);
@@ -67,7 +65,7 @@ public class ImageFromMapItems {
         Direction areaDirection = selectionState.getSelectedDirection();
 
         List<ItemFrame> itemFrames = getFramesWithMaps(level, new AABB(pos1, pos2));
-        // Frames that hang on the other sides of the blocks do not belong to the selected area
+        // Frames on the other sides of the blocks are not part of the area
         itemFrames.removeIf(itemFrame -> itemFrame.getNearestViewDirection() != areaDirection);
 
         if (itemFrames.isEmpty()) {
@@ -82,8 +80,7 @@ public class ImageFromMapItems {
         int height = bounds.size(down.getAxis());
         int size = width * height;
 
-        // Every frame goes to the cell that matches its position in the area,
-        // so the gaps do not shift the other maps
+        // A frame goes to the place that matches its position, so gaps do not shift the other maps
         ItemFrame[] cells = new ItemFrame[size];
         int found = 0;
         for (ItemFrame itemFrame : itemFrames) {
@@ -112,14 +109,14 @@ public class ImageFromMapItems {
         for (int ind = 0; ind < size; ind++) {
             ItemFrame itemFrame = cells[ind];
             if (itemFrame == null) {
-                // The colours of an empty place stay 0, that is a transparent pixel
+                // Empty places are painted with the fill colour by MapartImageData
                 emptyCells[ind] = true;
                 continue;
             }
 
             MapartImageData mapData = getMapartFromItemFrame(itemFrame, level, viewDirection);
             if (mapData == MapartImageData.INVALID) {
-                // Check all the other maps too, so the player gets all the invalid ones at once
+                // Keep going to report all the invalid maps at once
                 invalidFrames.add(itemFrame);
                 continue;
             }

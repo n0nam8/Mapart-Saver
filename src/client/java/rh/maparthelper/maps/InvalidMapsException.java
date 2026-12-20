@@ -4,7 +4,7 @@ import net.minecraft.world.entity.decoration.ItemFrame;
 
 import java.util.List;
 
-/** Some item frames of the area hold maps whose data the client does not have (yet) */
+/** Some maps of the area have no data on the client */
 public class InvalidMapsException extends RuntimeException {
     private final transient List<ItemFrame> frames;
 
